@@ -52,9 +52,16 @@ Requires Docker Desktop with its Linux engine running. From the repository root:
 docker compose up --build -d
 docker compose ps
 Invoke-RestMethod http://localhost:8000/health
+docker compose exec -T studio_api python -m services.studio_api.seed --subject reviewer
 ```
 
-The API applies Alembic migrations before starting. Open http://localhost:8000/docs for endpoint schemas. PostgreSQL data survives container restarts in `studio_data`. Stop with `docker compose down` to preserve the data volume.
+The API applies Alembic migrations before starting. Run the seed command only once:
+it records the first Super Admin grant and refuses repeats. Open
+http://localhost:8000/docs for endpoint schemas. PostgreSQL data survives container
+restarts in `studio_data`. Stop with `docker compose down` to preserve the data volume.
+When upgrading an existing bootstrap installation, first stop the old API with
+`docker compose stop studio_api`, then run the commands above. Existing agent owners
+are migrated to scoped assignments; legacy token roles are not imported.
 
 For a Python development server (Python 3.12+):
 
@@ -63,20 +70,24 @@ python -m venv .venv
 .venv/Scripts/python.exe -m pip install -e ".[dev]"
 docker compose up -d postgres
 $env:DATABASE_URL = 'postgresql+psycopg://studio:studio@127.0.0.1:5432/studio?connect_timeout=5'
-$env:STUDIO_API_TOKENS = '{"local-owner-token":{"name":"builder","role":"owner"},"local-admin-token":{"name":"reviewer","role":"admin"}}'
+$env:STUDIO_API_TOKENS = '{"local-owner-token":{"name":"builder"},"local-admin-token":{"name":"reviewer"}}'
 .venv/Scripts/python.exe -m alembic upgrade head
+.venv/Scripts/python.exe -m services.studio_api.seed --subject reviewer
 .venv/Scripts/python.exe -m uvicorn services.studio_api.main:app --reload
 ```
 
-These tokens and database credentials are local bootstrap values. Task 002 replaces the bootstrap role strings with persisted, resource-scoped RBAC.
+Skip the seed command if this database already has an administrator. These tokens
+and database credentials are local demo values. Tokens identify users only;
+persisted assignments govern access. See [RBAC](docs/architecture/05-rbac.md).
 
-## Exercise the bootstrap API
+## Exercise the Studio API
 
 In another PowerShell terminal:
 
 ```powershell
 $owner = @{Authorization = 'Bearer local-owner-token'}
 $admin = @{Authorization = 'Bearer local-admin-token'}
+Invoke-RestMethod http://localhost:8000/role-assignments -Method Post -Headers $admin -ContentType 'application/json' -Body '{"subject":"builder","role":"AGENT_OWNER"}'
 $agent = Invoke-RestMethod http://localhost:8000/agents -Method Post -Headers $owner -ContentType 'application/json' -Body '{"name":"Trip Planner","description":"Plans trips"}'
 $version = Invoke-RestMethod "http://localhost:8000/agents/$($agent.id)/versions" -Method Post -Headers $owner -ContentType 'application/json' -Body '{"configuration":{"prompt":"Plan a trip","model":"fake","tools":[],"routing":{"tags":["travel"]}}}'
 $promotion = Invoke-RestMethod "http://localhost:8000/versions/$($version.id)/promotions" -Method Post -Headers $owner -ContentType 'application/json' -Body '{"target":"DEV_READY"}'
@@ -86,6 +97,25 @@ Invoke-RestMethod http://localhost:8000/audit-events -Headers $admin
 ```
 
 Agent CRUD uses `/agents` and `/agents/{id}`; version creation/listing uses `/agents/{id}/versions`, and version read/update/delete uses `/versions/{id}`. Submitted versions are immutable. Promotion workflow state remains separate from AgentVersion lifecycle state.
+
+The platform AGENT_OWNER grant above enables creating agents; it does not give
+access to other users' agents. Repeating an existing grant returns 409.
+Creating an agent grants scoped ownership automatically. To delegate a builder:
+
+```powershell
+$grant = Invoke-RestMethod "http://localhost:8000/agents/$($agent.id)/roles" -Method Post -Headers $owner -ContentType 'application/json' -Body '{"subject":"alice","role":"BUILDER"}'
+Invoke-RestMethod "http://localhost:8000/agents/$($agent.id)/roles" -Headers $owner
+Invoke-RestMethod "http://localhost:8000/agents/$($agent.id)/permissions/me" -Headers $owner
+Invoke-RestMethod "http://localhost:8000/agents/$($agent.id)/roles/$($grant.id)" -Method Delete -Headers $owner
+```
+
+An Alice token must separately map to `{"name":"alice"}` in STUDIO_API_TOKENS;
+granting a role does not create credentials. Only Super Admins grant other roles.
+Stage reviews can be posted to `/promotions/{id}/reviews` with
+`{"stage":"EVALUATION","outcome":"APPROVED","reason":"Evidence reviewed"}`
+while a request is pending. They do not finalize a request; the existing decision
+endpoint does. A rejected review requires a Super Admin's explicit
+`override_reason` to approve, and production independence still applies.
 
 ## Tests and migration checks
 
@@ -130,7 +160,7 @@ The current task sequence is:
 
 ```text
 001  Studio bootstrap                         DONE
-002  Studio RBAC + approval foundations       NEXT
+002  Studio RBAC + approval foundations       DONE
 003  Agent Manifest + Capability Registry
 004  Evaluation framework                     planned
 005  Promotion policies + hidden certification planned
@@ -138,4 +168,6 @@ The current task sequence is:
 007  First travel vertical / Maps MCP         planned
 ```
 
-Use `codex/002-studio-rbac.md` next. The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
+Use `codex/003-agent-manifest-capability-registry.md` next. The old
+`codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer;
+do not run it.

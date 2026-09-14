@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -43,6 +43,7 @@ class PromotionRequest(Record, Base):
     target: Mapped[str] = mapped_column(String(30))
     status: Mapped[str] = mapped_column(String(30), default="PENDING")
     requested_by: Mapped[str] = mapped_column(String(200))
+    owner_identities: Mapped[list] = mapped_column(JSON, default=list)
 
 
 class PromotionDecision(Record, Base):
@@ -59,3 +60,42 @@ class AuditEvent(Record, Base):
     action: Mapped[str] = mapped_column(String(100))
     entity_id: Mapped[str] = mapped_column(String(36), index=True)
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+    scope_type: Mapped[str] = mapped_column(String(30), default="platform")
+    scope_id: Mapped[str] = mapped_column(String(36), default="*", index=True)
+
+
+class RoleAssignment(Record, Base):
+    __tablename__ = "role_assignments"
+    __table_args__ = (
+        UniqueConstraint("subject", "role", "scope_type", "scope_id", name="uq_role_assignment"),
+        CheckConstraint("role IN ('SUPER_ADMIN','AGENT_OWNER','BUILDER','EVALUATOR','AUTHENTICATED_USER','AUDITOR')", name="ck_role_name"),
+        CheckConstraint("length(trim(subject)) > 0", name="ck_role_subject"),
+        CheckConstraint("(scope_type = 'platform' AND scope_id = '*' AND agent_id IS NULL) OR (scope_type = 'agent' AND agent_id IS NOT NULL AND scope_id = agent_id)", name="ck_role_scope"),
+        CheckConstraint("role != 'SUPER_ADMIN' OR scope_type = 'platform'", name="ck_super_admin_scope"),
+    )
+    subject: Mapped[str] = mapped_column(String(200), index=True)
+    role: Mapped[str] = mapped_column(String(30))
+    scope_type: Mapped[str] = mapped_column(String(30))
+    scope_id: Mapped[str] = mapped_column(String(36))
+    agent_id: Mapped[str | None] = mapped_column(ForeignKey("agents.id"))
+
+
+class AuthorizationBootstrap(Base):
+    __tablename__ = "authorization_bootstrap"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_bootstrap_singleton"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    subject: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PromotionReview(Record, Base):
+    __tablename__ = "promotion_reviews"
+    __table_args__ = (
+        CheckConstraint("stage IN ('EVALUATION','SECURITY','PLATFORM','COMPLIANCE')", name="ck_review_stage"),
+        CheckConstraint("outcome IN ('APPROVED','REJECTED','ABSTAINED')", name="ck_review_outcome"),
+    )
+    request_id: Mapped[str] = mapped_column(ForeignKey("promotion_requests.id"), index=True)
+    stage: Mapped[str] = mapped_column(String(30))
+    actor: Mapped[str] = mapped_column(String(200))
+    outcome: Mapped[str] = mapped_column(String(30))
+    reason: Mapped[str] = mapped_column(String)

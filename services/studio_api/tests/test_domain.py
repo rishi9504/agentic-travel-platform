@@ -2,15 +2,16 @@ import pytest
 from sqlalchemy import func, select
 
 from services.studio_api import domain
-from services.studio_api.models import Agent, AgentVersion, AuditEvent, PromotionRequest
+from services.studio_api.models import Agent, AgentVersion, AuditEvent, PromotionRequest, RoleAssignment
 
 
 def test_rules_without_http_and_atomic_rollback(factory):
-    actor = domain.Principal("owner", "owner")
+    actor = domain.Principal("owner")
     with factory.begin() as db:
         agent = Agent(name="Planner", owner=actor.name)
         db.add(agent)
         db.flush()
+        db.add(RoleAssignment(subject=actor.name, role="AGENT_OWNER", scope_type="agent", scope_id=agent.id, agent_id=agent.id))
         version = domain.create_version(db, agent.id, {"prompt": "original"}, actor)
         id = version.id
     with pytest.raises(RuntimeError):

@@ -28,14 +28,13 @@ transaction so a state change and its audit event commit or roll back together.
   environment bindings and certified manifests belongs to the later registry work;
   approval here does not deploy an agent or invoke a runtime.
 
-## Local identity boundary
+## Current identity boundary (Task 002)
 
-`STUDIO_API_TOKENS` maps bearer tokens to server-configured names and roles.
-Supported roles are `owner`, `admin` and `viewer`. All authenticated identities
-can read; only owners of an agent and admins can edit it. This intentionally small
-local adapter must be replaced with verified enterprise identity and scoped RBAC
-before external deployment. No default tokens are enabled in the Python app.
-Compose supplies clearly named local demonstration tokens on loopback ports.
+`STUDIO_API_TOKENS` maps bearer tokens to names only. Persisted, resource-scoped
+assignments supply authority through `authorization.py`. Names in tokens do not
+automatically grant access to Studio. Compose supplies local demonstration tokens
+on loopback ports; a one-shot CLI seeds the first administrator explicitly.
 
-Full builder scopes, evaluator roles, automated expiry, evaluation engines,
-environment registries and runtime execution are outside prompt 001.
+Stage reviews are distinct from final decisions. See [RBAC](05-rbac.md) for the
+implemented role matrix, migration path, review policy and separation of duties.
+Automated expiry, evaluation engines, registries and runtime remain deferred.

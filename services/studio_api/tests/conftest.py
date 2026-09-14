@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from services.studio_api.main import create_app
+from services.studio_api.models import RoleAssignment
 
 
 @pytest.fixture
@@ -41,12 +42,18 @@ def factory(tmp_path, monkeypatch):
 @pytest.fixture
 def client(factory):
     tokens = {
-        "owner": {"name": "builder", "role": "owner"},
-        "admin": {"name": "reviewer", "role": "admin"},
-        "owner-admin": {"name": "builder", "role": "admin"},
-        "other": {"name": "other", "role": "owner"},
-        "viewer": {"name": "auditor", "role": "viewer"},
+        "owner": {"name": "builder"},
+        "admin": {"name": "reviewer"},
+        "owner-admin": {"name": "builder"},
+        "other": {"name": "other"},
+        "viewer": {"name": "auditor"},
+        "builder": {"name": "developer"},
+        "evaluator": {"name": "evaluator"},
+        "user": {"name": "consumer"},
     }
+    with factory.begin() as db:
+        for subject, role in [("builder", "AGENT_OWNER"), ("other", "AGENT_OWNER"), ("reviewer", "SUPER_ADMIN"), ("auditor", "AUDITOR"), ("consumer", "AUTHENTICATED_USER")]:
+            db.add(RoleAssignment(subject=subject, role=role, scope_type="platform", scope_id="*"))
     with TestClient(create_app(factory, tokens)) as client:
         client.headers["Authorization"] = "Bearer owner"
         yield client

@@ -45,12 +45,16 @@ def test_rejected_cancelled_expired_remain_frozen(client, version, outcome):
     assert replacement["number"] == 2 and not replacement["frozen"]
 
 
-def test_full_lifecycle_and_independent_production_approval(client, version):
+def test_full_lifecycle_and_independent_production_approval(client, version, factory):
     for target in NEXT.values():
         response = submit(client, version, target)
         assert response.status_code == 201, response.text
         request = response.json()
         if target == "PRODUCTION":
+            # Elevating the owner's persisted authority still cannot bypass independence.
+            from services.studio_api.models import RoleAssignment
+            with factory.begin() as db:
+                db.add(RoleAssignment(subject="builder", role="SUPER_ADMIN", scope_type="platform", scope_id="*"))
             assert decide(client, request, token="owner-admin").status_code == 403
         assert decide(client, request).status_code == 200
         assert client.get(f"/versions/{version['id']}").json()["state"] == target

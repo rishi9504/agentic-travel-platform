@@ -18,7 +18,7 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql+psycopg://studio:studio@postgres:5432/studio
-      STUDIO_API_TOKENS: '${STUDIO_API_TOKENS:-{"local-owner-token":{"name":"builder","role":"owner"},"local-admin-token":{"name":"reviewer","role":"admin"}}}'
+      STUDIO_API_TOKENS: '${STUDIO_API_TOKENS:-{"local-owner-token":{"name":"builder"},"local-admin-token":{"name":"reviewer"}}}'
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

@@ -98,3 +98,106 @@ Sensitive authorization and release actions are append-only audit events, includ
 - rollback
 
 Every event records the actor, resource, scope and relevant metadata.
+
+## Task 002 implementation
+
+`authorization.py` is the identity-provider-neutral policy service. The immutable
+`Principal` contains only a subject name. Each permission check reads persisted
+`RoleAssignment` rows; tokens never contain authority, and revocation takes effect
+on subsequent requests without issuing new tokens. Routes request permissions;
+domain mutations also enforce them so non-HTTP callers cannot skip authorization.
+
+Assignments have subject, role, scope type, scope ID, optional agent foreign key,
+and creation timestamp. Platform scope uses the non-null ID `*`; agent scope must
+match an existing agent ID. Check constraints reject unknown roles, blank subjects,
+inconsistent scopes and agent-scoped Super Admin grants. A composite unique
+constraint rejects duplicate grants. New scope types require an explicit migration
+and policy implementation; unknown future scopes never grant access accidentally.
+
+Platform assignments normally apply across agents. One deliberate exception is
+platform `AGENT_OWNER`: it grants permission to create agents, not ownership of
+every existing agent. Creating an agent grants its creator an audited agent-scoped
+`AGENT_OWNER` assignment. Agent-scoped owners cannot create unrelated agents.
+The legacy `Agent.owner` field is retained as creator provenance and for separation
+of duties, but is no longer an authorization bypass after a role is revoked.
+
+### Effective authority
+
+| Role | Implemented authority |
+|---|---|
+| SUPER_ADMIN | All permissions, platform role management, final decisions, all review stages, explicit overrides; never bypasses frozen versions or production independence |
+| AGENT_OWNER | Assigned metadata and mutable versions, visible evaluation hooks, promotion requests/cancellation, scoped history/audit, builder delegation |
+| BUILDER | Assigned mutable draft versions and visible metadata/results; no promotion, hidden evaluation, metadata edits or role management |
+| EVALUATOR | Assigned evaluation-stage reviews and certification hooks; no configuration changes or final approval |
+| AUTHENTICATED_USER | Reserved `runtime.consume` permission only; Studio reads and writes are denied |
+| AUDITOR | Read metadata, promotion history, role assignments and audit events in scope; no mutations |
+
+Owners may grant/revoke only agent-scoped `BUILDER` assignments. Super Admins
+manage all other assignments. Granting another owner does not change creator
+provenance. Owners are snapshotted on submission; final production approval excludes
+the requester, creator, snapshotted owners and current owners, even if the caller is
+now a Super Admin. Neither role revocation nor policy overrides bypass this rule.
+
+List endpoints filter scope before pagination. Audit events have explicit scope
+columns as well as scope metadata, so an agent-scoped reader cannot inspect another
+agent's events or platform authorization events. Assignment listing and effective
+permissions are also authorized. Hidden hook responses contain no evaluation
+evidence and never mark certification as passed.
+
+### Approval persistence decision
+
+`PromotionReview` is a new append-only, many-to-one table containing request ID,
+stage, reviewer identity, outcome, reason and timestamp. Stages are EVALUATION,
+SECURITY, PLATFORM and COMPLIANCE; outcomes are APPROVED, REJECTED and ABSTAINED.
+Evaluators may record EVALUATION reviews; other stages require Super Admin authority.
+Review records can accumulate while a request is PENDING. They do not advance
+the lifecycle or finalize the request. Resolved requests cannot gain more reviews.
+
+The existing unique `PromotionDecision` remains the final decision record. Keeping
+it separate instead of overloading it with stage reviews preserves the bootstrap
+history response's `decision` field and the one-terminal-decision invariant.
+History now also includes a `reviews` array. All old decisions remain untouched.
+
+The only added review policy is a conservative veto: any REJECTED stage review
+blocks ordinary final approval. Super Admins may explicitly accept this risk with
+`override_reason` on an APPROVED final decision. This emits `policy.override` in
+the same transaction; immutable configuration, lifecycle order, archived-agent
+checks and production independence remain mandatory. No stage quorum, automatic
+certification, required-stage scheduling or full policy engine is implemented.
+
+Version/request row locks serialize submissions, reviews and final decisions.
+Reviews, final decisions, role mutations and their audit events commit atomically.
+
+### APIs
+
+| Endpoint | Purpose |
+|---|---|
+| GET/POST `/agents/{id}/roles` | List/grant agent assignments |
+| DELETE `/agents/{id}/roles/{assignment_id}` | Revoke an assignment in exactly that scope |
+| GET `/agents/{id}/permissions/me` | Current identity's effective roles and permissions |
+| GET/POST `/role-assignments` | Super Admin platform assignments |
+| DELETE `/role-assignments/{id}` | Revoke a platform assignment |
+| GET/POST `/promotions/{id}/reviews` | Read/append stage reviews |
+| POST `/promotions/{id}/decision` | Existing final decision API; optional `override_reason` |
+| POST `/versions/{id}/evaluations/{kind}` | Permission-checked visible/certification/hidden hooks returning NOT_IMPLEMENTED |
+
+Rollback permission is reserved for a future implementation; there is no rollback
+or runtime endpoint in this task. No API can record hidden certification as passed.
+
+### First administrator and upgrades
+
+Run migrations, then explicitly run `python -m services.studio_api.seed --subject
+reviewer` once using database-administrator access. This records the first grant
+and writes a singleton bootstrap marker in one transaction. Concurrent or repeated
+attempts fail, including after that grant is revoked. Startup and authentication
+never seed authority. Subsequent administration goes through authorized APIs.
+Keep an active administrator; losing all admin grants requires deliberate database
+operator recovery, not re-running the seed command.
+
+The migration creates scoped owner assignments for existing agents and audits
+those grants. Historical event scope is backfilled where the resource still exists;
+unresolvable deleted-resource events remain platform-scoped. Token role strings
+are not imported and now fail configuration validation. Update local token maps
+to names only before restarting. The migration performs a data backfill and must
+run online; stop old API writers while applying it. Downgrade removes the new RBAC
+and review tables, so back up their data before intentionally rolling back.
