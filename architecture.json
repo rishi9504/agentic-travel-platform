@@ -1,0 +1,4 @@
+{
+  "project": "agentic-travel-platform",
+  "components": ["studio", "super-agent", "travel-experience"]
+}
