@@ -40,6 +40,7 @@ packages/
 - [Travel Experience](docs/architecture/03-travel-experience.md)
 - [Promotion & Environments](docs/architecture/04-promotion-environments.md)
 - [RBAC](docs/architecture/05-rbac.md)
+- [Capability Registry & Routing](docs/architecture/06-capability-registry-routing.md)
 
 The diagrams are stored as Mermaid source so GitHub renders them directly and they remain easy to edit.
 
@@ -53,9 +54,7 @@ docker compose ps
 Invoke-RestMethod http://localhost:8000/health
 ```
 
-The API applies Alembic migrations before starting. Open http://localhost:8000/docs
-for endpoint schemas. PostgreSQL data survives container restarts in `studio_data`.
-Stop with `docker compose down` (this preserves the data volume).
+The API applies Alembic migrations before starting. Open http://localhost:8000/docs for endpoint schemas. PostgreSQL data survives container restarts in `studio_data`. Stop with `docker compose down` to preserve the data volume.
 
 For a Python development server (Python 3.12+):
 
@@ -69,11 +68,9 @@ $env:STUDIO_API_TOKENS = '{"local-owner-token":{"name":"builder","role":"owner"}
 .venv/Scripts/python.exe -m uvicorn services.studio_api.main:app --reload
 ```
 
-These tokens and database credentials are local demo values. The app uses
-server-configured bearer identities, not caller-provided role headers. See
-[Studio decisions](docs/architecture/01-studio.md) for the bootstrap scope.
+These tokens and database credentials are local bootstrap values. Task 002 replaces the bootstrap role strings with persisted, resource-scoped RBAC.
 
-## Exercise the API
+## Exercise the bootstrap API
 
 In another PowerShell terminal:
 
@@ -88,23 +85,17 @@ Invoke-RestMethod "http://localhost:8000/versions/$($version.id)/promotions" -He
 Invoke-RestMethod http://localhost:8000/audit-events -Headers $admin
 ```
 
-Agent CRUD uses `/agents` and `/agents/{id}`; version creation/listing uses
-`/agents/{id}/versions`, and version read/update/delete uses `/versions/{id}`.
-Agent PATCH replaces the name and description; version PATCH replaces the entire
-configuration. DELETE archives agents and removes only never-submitted versions.
-Promotion decisions support APPROVED, REJECTED, CANCELLED and EXPIRED, with a
-required reason. Illegal transitions and immutable edits return 409; authorization
-failures return 401/403; missing records return 404; invalid input returns 422.
+Agent CRUD uses `/agents` and `/agents/{id}`; version creation/listing uses `/agents/{id}/versions`, and version read/update/delete uses `/versions/{id}`. Submitted versions are immutable. Promotion workflow state remains separate from AgentVersion lifecycle state.
 
 ## Tests and migration checks
 
-Fast tests run against temporary SQLite databases built from the actual migration:
+Fast tests use temporary SQLite databases:
 
 ```powershell
 .venv/Scripts/python.exe -m pytest -q
 ```
 
-Run the same suite plus PostgreSQL concurrency checks against local PostgreSQL:
+Run the suite with PostgreSQL-specific concurrency behavior enabled:
 
 ```powershell
 docker compose up -d postgres
@@ -113,14 +104,38 @@ $env:TEST_DATABASE_URL = 'postgresql+psycopg://studio:studio@127.0.0.1:5432/stud
 Remove-Item Env:TEST_DATABASE_URL
 ```
 
-PostgreSQL tests create and remove a uniquely named schema per test; the database
-user must have schema creation permission. SQLite does not validate PostgreSQL row
-locking. Check the running database schema with:
+Check migration drift and Docker Compose configuration:
 
 ```powershell
 .venv/Scripts/python.exe -m alembic check
 docker compose config --quiet
 ```
 
-The next supplied prompt is `codex/003-super-agent-skeleton.md`; runtime and product
-implementation are intentionally deferred.
+## Continuous Integration (CI)
+
+GitHub Actions is configured in `.github/workflows/ci.yml` and runs on pushes and pull requests targeting `main`.
+
+CI intentionally has two jobs:
+
+1. **Fast tests (SQLite)** — installs the project, runs the complete fast test suite, and validates `compose.yaml`.
+2. **PostgreSQL integration and migrations** — starts PostgreSQL 17, applies Alembic migrations, checks migration drift, and runs the test suite with `TEST_DATABASE_URL` so PostgreSQL locking/concurrency tests execute.
+
+This matters because SQLite is useful for fast feedback but does not validate PostgreSQL row-locking semantics used by the promotion workflow.
+
+Future Codex tasks must keep both jobs green. They must not disable tests, reduce assertions, or remove PostgreSQL coverage merely to satisfy CI.
+
+## Implementation order
+
+The current task sequence is:
+
+```text
+001  Studio bootstrap                         DONE
+002  Studio RBAC + approval foundations       NEXT
+003  Agent Manifest + Capability Registry
+004  Evaluation framework                     planned
+005  Promotion policies + hidden certification planned
+006  Super Agent runtime
+007  First travel vertical / Maps MCP         planned
+```
+
+Use `codex/002-studio-rbac.md` next. The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
