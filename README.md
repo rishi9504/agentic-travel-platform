@@ -41,6 +41,7 @@ packages/
 - [Promotion & Environments](docs/architecture/04-promotion-environments.md)
 - [RBAC](docs/architecture/05-rbac.md)
 - [Capability Registry & Routing](docs/architecture/06-capability-registry-routing.md)
+- [Roadmap](docs/architecture/07-roadmap.md)
 
 The diagrams are stored as Mermaid source so GitHub renders them directly and they remain easy to edit.
 
@@ -178,15 +179,15 @@ Future Codex tasks must keep both jobs green. They must not disable tests, reduc
 The current task sequence is:
 
 ```text
-001  Studio bootstrap                         DONE
-002  Studio RBAC + approval foundations       DONE
-003  Agent Manifest + Capability Registry      DONE
-004  Evaluation framework                     planned
-005  Promotion policies + hidden certification planned
-006  Super Agent runtime
-007  First travel vertical / Maps MCP         planned
+001    Studio bootstrap                         DONE
+002    Studio RBAC + approval foundations       DONE
+003    Agent Manifest + Capability Registry     DONE
+003.5  Studio Developer Console + Dev Auth      NEXT
+004    Evaluation Platform                      planned
+005    Promotion policies + hidden certification planned
+006    Super Agent runtime                      planned
+007    First travel vertical / Maps MCP         planned
 ```
 
-Task 003 is complete. The old `codex/003-super-agent-skeleton.md` file is retained
-only as a deprecation pointer; do not run it. Follow the numbered roadmap when the
-next task prompt is added.
+Run `codex/003.5-studio-ui-dev-auth.md` next. See `codex/README.md` for the canonical task index.
+The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
