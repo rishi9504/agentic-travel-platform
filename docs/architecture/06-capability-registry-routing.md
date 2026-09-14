@@ -120,3 +120,93 @@ A draft or arbitrary UAT endpoint must never become discoverable by the Producti
 Use PostgreSQL and structured search first. Introduce embeddings/vector or hybrid retrieval only when capability count and measured routing quality justify it.
 
 This keeps the first routing implementation observable and establishes a baseline against which later semantic retrieval can be evaluated.
+
+## Task 003 implementation
+
+### Immutable manifest contract
+
+Manifest schema version 1 contains a description, behavior instructions, abstract
+model/provider configuration, stable declared capability keys, builder-reviewable
+routing metadata, logical tool and data dependencies, logical input/output contract
+references, and permission/risk placeholders. Routing metadata preserves topics,
+positive and negative utterances, required and optional entities, and explicit
+boundaries. Keys, dependencies, contracts, uniqueness and list contents are
+validated. Unknown fields are rejected so accidental behavior configuration cannot
+bypass review. Mutable quality and health observations are not valid manifest fields.
+
+Logical dependencies may look like `maps.search_along_route:v3` or `poi-index:v7`.
+References containing a URI scheme such as `https://` are rejected because physical
+endpoints and credentials belong to later environment bindings.
+
+The API accepts either deprecated `configuration` or `manifest` plus
+`manifest_schema_version`, never both. Legacy rows remain readable and explicitly
+identified; they are not silently interpreted as manifests. Manifest creation and
+mutable updates are audited. Both the general version PATCH and the dedicated
+manifest PATCH use the same domain immutability check, so submission freezes every
+behavior-editing path.
+
+### Registry records and publication
+
+Each declared capability produces one `CapabilityRegistryEntry` per provider
+version/environment. The row snapshots provider identity/version, contract refs and
+routing data from the exact frozen manifest. Quality placeholders (`task_success`,
+`routing_accuracy`, `p95_latency_ms`, `average_cost`) and health status are separate
+mutable observations on the registry entry. No endpoint mutates those observations
+until the evaluation/observability policy exists.
+
+New publication uses this exact mapping:
+
+| Registry environment | Required current lifecycle |
+|---|---|
+| DEV | DEV_READY |
+| UAT | UAT_READY |
+| STAGING | STAGING |
+| PROD | PRODUCTION |
+
+`CERTIFIED` is a gate and has no registry. Draft, legacy, archived, unfrozen,
+deprecated and mismatched versions cannot create entries. Repeating an exact prior
+publication returns the existing rows without new audit events, even after lifecycle
+advancement; this is idempotent retrieval and cannot introduce a new capability.
+
+The `(environment, capability key, version ID)` constraint prevents duplicate
+publications. A nullable active-slot constraint permits only one ACTIVE row for an
+environment/key while retaining unlimited history. Publishing a newer eligible
+version atomically marks the prior row SUPERSEDED, links it to its replacement and
+audits both events. PostgreSQL transaction advisory locks serialize the stable
+environment/key across different providers; row constraints remain the final guard.
+Entries may be UNPUBLISHED or DEPRECATED without deletion. Terminal actions are
+idempotent when repeated with the same status and are audited once. Promoting a
+provider version to DEPRECATED retires all of its ACTIVE entries atomically. An
+agent cannot be archived while it still provides an ACTIVE entry; the registry
+must first be unpublished, deprecated or superseded.
+
+Registry mutation requires `registry.publish` or `registry.update`, currently held
+only by platform `SUPER_ADMIN`. Agent ownership and builder assignment never imply
+publication authority. Scoped owners/auditors can inspect entries for agents they
+can read. `AUTHENTICATED_USER` can search/fetch only ACTIVE PROD capabilities and
+cannot request inactive history. Registry actions use agent-scoped audit events.
+
+### Search boundary
+
+`CapabilitySearch` is an implementation-neutral protocol taking a typed
+`CapabilitySearchQuery` and returning `CapabilitySearchResult` values rather than
+ORM rows. The initial SQLAlchemy implementation filters by environment, capability,
+provider type, topics, text, status and bounded result count. Positive utterances,
+descriptions and topics contribute discoverable text; exact negative utterances and
+boundaries exclude a structured text match. This is an observable lexical baseline,
+not semantic routing. The later Super Agent can depend on this contract while a
+hybrid/vector provider replaces the implementation.
+
+Current APIs:
+
+| Endpoint | Purpose |
+|---|---|
+| GET/PATCH `/versions/{id}/manifest` | Read composed manifest identity or update while mutable |
+| POST `/versions/{id}/registry/{environment}` | Idempotently publish all declared capabilities |
+| GET `/registry/capabilities` | Structured environment-scoped search/list |
+| GET `/registry/capabilities/{environment}/{key}` | Fetch the active stable capability |
+| GET `/registry/entries/{id}` | Fetch an authorized historical/provider entry |
+| POST `/registry/entries/{id}/status` | Unpublish or deprecate without deletion |
+
+This task does not add runtime endpoints, endpoint/credential bindings, semantic
+retrieval, generated routing metadata, quality ingestion or deployment automation.

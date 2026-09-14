@@ -28,10 +28,14 @@ class Agent(Record, Base):
 
 class AgentVersion(Record, Base):
     __tablename__ = "agent_versions"
-    __table_args__ = (UniqueConstraint("agent_id", "number"),)
+    __table_args__ = (
+        UniqueConstraint("agent_id", "number"),
+        CheckConstraint("content_format IN ('LEGACY_CONFIGURATION','AGENT_MANIFEST')", name="ck_version_content_format"),
+    )
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"))
     number: Mapped[int] = mapped_column(Integer)
     configuration: Mapped[dict] = mapped_column(JSON)
+    content_format: Mapped[str] = mapped_column(String(30), default="LEGACY_CONFIGURATION")
     state: Mapped[str] = mapped_column(String(30), default="DRAFT")
     frozen: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -99,3 +103,38 @@ class PromotionReview(Record, Base):
     actor: Mapped[str] = mapped_column(String(200))
     outcome: Mapped[str] = mapped_column(String(30))
     reason: Mapped[str] = mapped_column(String)
+
+
+class AgentManifestRecord(Base):
+    __tablename__ = "agent_manifests"
+    version_id: Mapped[str] = mapped_column(ForeignKey("agent_versions.id"), primary_key=True)
+    manifest_schema_version: Mapped[int] = mapped_column(Integer)
+    document: Mapped[dict] = mapped_column(JSON)
+
+
+class CapabilityRegistryEntry(Record, Base):
+    __tablename__ = "capability_registry_entries"
+    __table_args__ = (
+        UniqueConstraint("environment", "capability_key", "active_slot", name="uq_active_registry_capability"),
+        UniqueConstraint("environment", "capability_key", "version_id", name="uq_registry_publication"),
+        CheckConstraint("environment IN ('DEV','UAT','STAGING','PROD')", name="ck_registry_environment"),
+        CheckConstraint("provider_type IN ('agent','tool','workflow')", name="ck_registry_provider_type"),
+        CheckConstraint("status IN ('ACTIVE','SUPERSEDED','UNPUBLISHED','DEPRECATED')", name="ck_registry_status"),
+        CheckConstraint("(status = 'ACTIVE' AND active_slot = 'ACTIVE') OR (status != 'ACTIVE' AND active_slot IS NULL)", name="ck_registry_active_slot"),
+    )
+    environment: Mapped[str] = mapped_column(String(20), index=True)
+    capability_key: Mapped[str] = mapped_column(String(100), index=True)
+    provider_type: Mapped[str] = mapped_column(String(30), default="agent")
+    provider_id: Mapped[str] = mapped_column(String(36), index=True)
+    provider_version: Mapped[int] = mapped_column(Integer)
+    version_id: Mapped[str] = mapped_column(ForeignKey("agent_versions.id"), index=True)
+    input_schema_ref: Mapped[str] = mapped_column(String(250))
+    output_schema_ref: Mapped[str] = mapped_column(String(250))
+    routing_metadata: Mapped[dict] = mapped_column(JSON)
+    quality_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+    health_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(30), default="ACTIVE")
+    active_slot: Mapped[str | None] = mapped_column(String(10), default="ACTIVE", nullable=True)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    superseded_by_id: Mapped[str | None] = mapped_column(ForeignKey("capability_registry_entries.id"), nullable=True)

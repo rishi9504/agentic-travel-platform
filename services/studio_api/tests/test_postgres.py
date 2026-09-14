@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import func, select
 
 from services.studio_api import domain
+from services.studio_api import registry
 from services.studio_api.models import Agent, PromotionRequest, RoleAssignment, PromotionDecision, AuthorizationBootstrap
 
 
@@ -82,3 +83,36 @@ def test_concurrent_bootstrap_has_one_winner(factory):
     with factory() as db:
         assert db.scalar(select(func.count()).select_from(AuthorizationBootstrap)) == 1
         assert db.scalar(select(func.count()).select_from(RoleAssignment)) == 1
+
+
+def test_concurrent_registry_publication_keeps_one_active(factory, client, version):
+    if factory.kw["bind"].dialect.name != "postgresql":
+        pytest.skip("Requires TEST_DATABASE_URL pointing to PostgreSQL")
+    from .test_api import decide, submit
+    from .test_manifest_registry import create_manifest_version, manifest
+    capabilities = [{"key": "concurrent_capability", "description": "Concurrency test"}]
+    first = create_manifest_version(client, version["agent_id"], manifest(capabilities)).json()
+    second_agent = client.post("/agents", json={"name": "Competing provider"})
+    assert second_agent.status_code == 201
+    second = create_manifest_version(client, second_agent.json()["id"], manifest(capabilities)).json()
+    versions = [first, second]
+    for item in versions:
+        assert decide(client, submit(client, item).json()).status_code == 200
+    barrier = Barrier(2)
+
+    def publish(item):
+        barrier.wait(timeout=10)
+        with factory.begin() as db:
+            return registry.publish(db, item["id"], "DEV", domain.Principal("reviewer"))[0].id
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        entry_ids = list(pool.map(publish, versions))
+    assert len(set(entry_ids)) == 2
+    with factory() as db:
+        entries = db.scalars(select(registry.CapabilityRegistryEntry).where(
+            registry.CapabilityRegistryEntry.environment == "DEV",
+            registry.CapabilityRegistryEntry.capability_key == "concurrent_capability",
+        )).all()
+        assert len(entries) == 2
+        assert sum(entry.status == "ACTIVE" for entry in entries) == 1
+        assert sum(entry.status == "SUPERSEDED" for entry in entries) == 1

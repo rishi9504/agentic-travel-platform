@@ -1,10 +1,13 @@
+from datetime import datetime, timezone
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import Agent, AgentVersion, AuditEvent, PromotionDecision, PromotionRequest, PromotionReview, RoleAssignment
+from .models import Agent, AgentManifestRecord, AgentVersion, AuditEvent, CapabilityRegistryEntry, PromotionDecision, PromotionRequest, PromotionReview, RoleAssignment
 from . import authorization as auth
 from .authorization import Principal
 from .errors import DomainError
+from .manifest import validate_manifest
 
 NEXT = dict(zip(
     ["DRAFT", "DEV_READY", "UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION"],
@@ -43,26 +46,59 @@ def editable_agent(db, id, actor, permission="agent.update"):
     return agent
 
 
-def create_version(db: Session, agent_id, configuration, actor):
+def _version_content(configuration, manifest_schema_version, manifest):
+    if (configuration is None) == (manifest is None):
+        raise DomainError("Provide exactly one of configuration (legacy) or manifest", 422)
+    if manifest is not None:
+        try:
+            manifest = validate_manifest(manifest_schema_version, manifest).model_dump(mode="json")
+        except ValueError as exc:
+            raise DomainError(str(exc), 422) from exc
+    elif manifest_schema_version is not None:
+        raise DomainError("Legacy configuration has no manifest schema version", 422)
+    return configuration, manifest_schema_version, manifest
+
+
+def create_version(db: Session, agent_id, configuration=None, actor=None, *, manifest_schema_version=None, manifest=None):
     editable_agent(db, agent_id, actor, "version.create")  # Parent lock serializes version numbering.
+    configuration, manifest_schema_version, manifest = _version_content(configuration, manifest_schema_version, manifest)
     number = db.scalar(select(func.coalesce(func.max(AgentVersion.number), 0)).where(AgentVersion.agent_id == agent_id)) + 1
-    version = AgentVersion(agent_id=agent_id, number=number, configuration=configuration)
+    version = AgentVersion(agent_id=agent_id, number=number, configuration=configuration or {},
+                           content_format="AGENT_MANIFEST" if manifest is not None else "LEGACY_CONFIGURATION")
     db.add(version)
-    audit(db, actor, "version.created", version)
+    db.flush()
+    if manifest is not None:
+        db.add(AgentManifestRecord(version_id=version.id, manifest_schema_version=manifest_schema_version, document=manifest))
+    audit(db, actor, "manifest.created" if manifest is not None else "version.created", version,
+          manifest_schema_version=manifest_schema_version, legacy=manifest is None)
     return version
 
 
-def edit_version(db, id, actor, configuration=None, delete=False):
+def edit_version(db, id, actor, configuration=None, delete=False, *, manifest_schema_version=None, manifest=None):
     version = get(db, AgentVersion, id)
     editable_agent(db, version.agent_id, actor, "version.delete" if delete else "version.update")
     if version.frozen:
         raise DomainError("Submitted versions are immutable; create a new version")
     if delete:
+        record = db.get(AgentManifestRecord, version.id)
+        if record is not None:
+            db.delete(record)
         audit(db, actor, "version.deleted", version)
         db.delete(version)
     else:
-        version.configuration = configuration
-        audit(db, actor, "version.updated", version)
+        configuration, manifest_schema_version, manifest = _version_content(configuration, manifest_schema_version, manifest)
+        version.configuration = configuration or {}
+        version.content_format = "AGENT_MANIFEST" if manifest is not None else "LEGACY_CONFIGURATION"
+        record = db.get(AgentManifestRecord, version.id)
+        if manifest is None and record is not None:
+            db.delete(record)
+        elif manifest is not None and record is None:
+            db.add(AgentManifestRecord(version_id=version.id, manifest_schema_version=manifest_schema_version, document=manifest))
+        elif manifest is not None:
+            record.manifest_schema_version = manifest_schema_version
+            record.document = manifest
+        audit(db, actor, "manifest.updated" if manifest is not None else "version.updated", version,
+              manifest_schema_version=manifest_schema_version, legacy=manifest is None)
     return version
 
 
@@ -109,6 +145,18 @@ def decide(db, id, outcome, reason, actor, override_reason=None):
         if rejected_review and override_reason is None:
             raise DomainError("A rejected review requires an explicit policy override")
         version.state = request.target
+        if request.target == "DEPRECATED":
+            entries = db.scalars(select(CapabilityRegistryEntry).where(
+                CapabilityRegistryEntry.version_id == version.id,
+                CapabilityRegistryEntry.status == "ACTIVE",
+            ).with_for_update()).all()
+            for entry in entries:
+                entry.status = "DEPRECATED"
+                entry.active_slot = None
+                entry.ended_at = datetime.now(timezone.utc)
+                audit(db, actor, "registry.deprecated", entry, agent_id=agent.id,
+                      environment=entry.environment, capability_key=entry.capability_key,
+                      reason="provider_version_deprecated")
     if override_reason is not None:
         audit(db, actor, "policy.override", request, reason=override_reason, policy="review_rejection_veto")
     request.status = outcome

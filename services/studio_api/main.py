@@ -5,13 +5,14 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from . import domain, authorization as auth
 from .database import session_factory
-from .models import Agent, AgentVersion, AuditEvent, PromotionDecision, PromotionRequest, PromotionReview, RoleAssignment
+from .models import Agent, AgentManifestRecord, AgentVersion, AuditEvent, CapabilityRegistryEntry, PromotionDecision, PromotionRequest, PromotionReview, RoleAssignment
+from . import registry
 
 
 class Input(BaseModel):
@@ -24,7 +25,24 @@ class AgentInput(Input):
 
 
 class VersionInput(Input):
-    configuration: dict
+    configuration: dict | None = None
+    manifest_schema_version: int | None = None
+    manifest: dict | None = None
+
+    @model_validator(mode="after")
+    def exactly_one_format(self):
+        if (self.configuration is None) == (self.manifest is None):
+            raise ValueError("provide exactly one of configuration (legacy) or manifest")
+        if self.manifest is not None and self.manifest_schema_version is None:
+            raise ValueError("manifest_schema_version is required with manifest")
+        if self.configuration is not None and self.manifest_schema_version is not None:
+            raise ValueError("legacy configuration has no manifest_schema_version")
+        return self
+
+
+class ManifestInput(Input):
+    manifest_schema_version: int
+    manifest: dict
 
 
 class PromotionInput(Input):
@@ -48,14 +66,21 @@ class ReviewInput(Input):
     reason: str = Field(min_length=1, max_length=4000)
 
 
+class RegistryStatusInput(Input):
+    status: Literal["UNPUBLISHED", "DEPRECATED"]
+
+
 def serialize(obj):
     values = {column.name: getattr(obj, column.name) for column in obj.__table__.columns}
+    if isinstance(obj, AgentVersion) and obj.content_format == "AGENT_MANIFEST":
+        values["configuration"] = None
     return {key: value.replace(tzinfo=timezone.utc) if isinstance(value, datetime) and value.tzinfo is None else value for key, value in values.items()}
 
 
-def create_app(factory=None, tokens=None):
-    app = FastAPI(title="Studio API", version="0.1.0")
+def create_app(factory=None, tokens=None, capability_search=None):
+    app = FastAPI(title="Studio API", version="0.3.0")
     factory = factory or session_factory()
+    capability_search = capability_search or registry.SqlCapabilitySearch()
     # Tokens map to server-configured identities; callers cannot choose a role.
     identities = tokens if tokens is not None else json.loads(os.environ.get("STUDIO_API_TOKENS", "{}"))
     if not isinstance(identities, dict) or any(
@@ -91,6 +116,17 @@ def create_app(factory=None, tokens=None):
         obj = domain.get(db, PromotionRequest, id)
         version = db.get(AgentVersion, obj.version_id)
         auth.require(db, actor, "promotion.read", version.agent_id)
+        return obj
+
+    def registry_provider_ids(db, actor, environment):
+        if environment == "PROD" and "runtime.consume" in auth.permissions(db, actor):
+            return None
+        return auth.readable_agent_ids(db, actor, "registry.read")
+
+    def read_registry_entry(db, actor, id):
+        obj = domain.get(db, CapabilityRegistryEntry, id)
+        if obj.environment != "PROD" or obj.status != "ACTIVE" or "runtime.consume" not in auth.permissions(db, actor):
+            auth.require(db, actor, "registry.read", obj.provider_id)
         return obj
 
     @app.exception_handler(domain.DomainError)
@@ -132,12 +168,17 @@ def create_app(factory=None, tokens=None):
     @app.delete("/agents/{id}", status_code=204)
     def delete_agent(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
         obj = domain.editable_agent(db, id, actor, "agent.delete")
+        if db.scalar(select(CapabilityRegistryEntry.id).where(
+            CapabilityRegistryEntry.provider_id == id, CapabilityRegistryEntry.status == "ACTIVE"
+        )):
+            raise domain.DomainError("Retire active registry capabilities before archiving the agent")
         obj.archived = True
         domain.audit(db, actor, "agent.archived", obj)
 
     @app.post("/agents/{id}/versions", status_code=201)
     def create_version(id: str, body: VersionInput, db=Depends(session, scope="function"), actor=Depends(principal)):
-        return serialize(domain.create_version(db, id, body.configuration, actor))
+        return serialize(domain.create_version(db, id, body.configuration, actor,
+                         manifest_schema_version=body.manifest_schema_version, manifest=body.manifest))
 
     @app.get("/agents/{id}/versions")
     def versions(id: str, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -150,7 +191,23 @@ def create_app(factory=None, tokens=None):
 
     @app.patch("/versions/{id}")
     def update_version(id: str, body: VersionInput, db=Depends(session, scope="function"), actor=Depends(principal)):
-        return serialize(domain.edit_version(db, id, actor, body.configuration))
+        return serialize(domain.edit_version(db, id, actor, body.configuration,
+                         manifest_schema_version=body.manifest_schema_version, manifest=body.manifest))
+
+    @app.get("/versions/{id}/manifest")
+    def get_manifest(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
+        obj = read_version(db, actor, id)
+        record = db.get(AgentManifestRecord, obj.id)
+        if obj.content_format != "AGENT_MANIFEST" or record is None:
+            raise domain.DomainError("This is an explicit legacy configuration version; create a manifest version", 409)
+        agent = db.get(Agent, obj.agent_id)
+        return {"agent_id": agent.id, "agent_name": agent.name, "version_id": obj.id,
+                "version_number": obj.number, "lifecycle_state": obj.state, "frozen": obj.frozen,
+                "manifest_schema_version": record.manifest_schema_version, "manifest": record.document}
+
+    @app.patch("/versions/{id}/manifest")
+    def update_manifest(id: str, body: ManifestInput, db=Depends(session, scope="function"), actor=Depends(principal)):
+        return serialize(domain.edit_version(db, id, actor, manifest_schema_version=body.manifest_schema_version, manifest=body.manifest))
 
     @app.delete("/versions/{id}", status_code=204)
     def delete_version(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -234,6 +291,44 @@ def create_app(factory=None, tokens=None):
     @app.post("/versions/{id}/evaluations/{kind}")
     def evaluation(id: str, kind: Literal["visible", "certification", "hidden"], db=Depends(session, scope="function"), actor=Depends(principal)):
         return domain.evaluation_hook(db, id, kind, actor)
+
+    @app.post("/versions/{id}/registry/{environment}", status_code=201)
+    def publish_capabilities(id: str, environment: Literal["DEV", "UAT", "STAGING", "PROD"], db=Depends(session, scope="function"), actor=Depends(principal)):
+        return [serialize(item) for item in registry.publish(db, id, environment, actor)]
+
+    @app.get("/registry/capabilities")
+    def search_capabilities(
+        environment: Literal["DEV", "UAT", "STAGING", "PROD"],
+        capability: str | None = None, text_query: str | None = Query(default=None, alias="text", max_length=500),
+        topics: list[str] = Query(default=[]), provider_type: Literal["agent", "tool", "workflow"] | None = None,
+        active_only: bool = True, limit: int = Query(20, ge=1, le=100),
+        db=Depends(session, scope="function"), actor=Depends(principal),
+    ):
+        if environment == "PROD" and "runtime.consume" in auth.permissions(db, actor) and "registry.read" not in auth.permissions(db, actor) and not active_only:
+            raise domain.DomainError("Runtime consumers may search only active Production capabilities", 403)
+        provider_ids = registry_provider_ids(db, actor, environment)
+        query = registry.CapabilitySearchQuery(environment=environment, capability=capability, text=text_query,
+            topics=tuple(topics), provider_type=provider_type, active_only=active_only, limit=limit,
+            provider_ids=None if provider_ids is None else frozenset(provider_ids))
+        return [item.as_dict() for item in capability_search.search(db, query)]
+
+    @app.get("/registry/capabilities/{environment}/{capability_key}")
+    def current_capability(environment: Literal["DEV", "UAT", "STAGING", "PROD"], capability_key: str,
+                           db=Depends(session, scope="function"), actor=Depends(principal)):
+        provider_ids = registry_provider_ids(db, actor, environment)
+        items = capability_search.search(db, registry.CapabilitySearchQuery(environment=environment,
+            capability=capability_key, limit=1, provider_ids=None if provider_ids is None else frozenset(provider_ids)))
+        if not items:
+            raise domain.DomainError("Resource not found", 404)
+        return items[0].as_dict()
+
+    @app.get("/registry/entries/{id}")
+    def registry_entry(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
+        return serialize(read_registry_entry(db, actor, id))
+
+    @app.post("/registry/entries/{id}/status")
+    def registry_status(id: str, body: RegistryStatusInput, db=Depends(session, scope="function"), actor=Depends(principal)):
+        return serialize(registry.change_status(db, id, body.status, actor))
 
     return app
 

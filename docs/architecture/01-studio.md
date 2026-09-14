@@ -37,4 +37,21 @@ on loopback ports; a one-shot CLI seeds the first administrator explicitly.
 
 Stage reviews are distinct from final decisions. See [RBAC](05-rbac.md) for the
 implemented role matrix, migration path, review policy and separation of duties.
-Automated expiry, evaluation engines, registries and runtime remain deferred.
+Task 003 adds validated Agent Manifests and registry publication while preserving
+this authorization boundary. Automated expiry, evaluation engines and runtime
+execution remain deferred.
+
+## Agent version content (Task 003)
+
+`Agent` and `AgentVersion` remain authoritative for identity, version number,
+lifecycle, frozen state, ownership and timestamps. A version now has an explicit
+`content_format`. Existing rows remain `LEGACY_CONFIGURATION` and preserve their
+opaque JSON verbatim. They can continue through the existing promotion workflow,
+but cannot be published to a capability registry.
+
+New authoring should use `AGENT_MANIFEST`. Its behavior document is stored in the
+one-to-one `agent_manifests` table with an independent schema version. Version 1 is
+validated by the provider-neutral Pydantic contract in `manifest.py`; unknown
+schema versions and physical dependency URLs are rejected. API manifest responses
+compose the authoritative agent/version identity and lifecycle with this document,
+so conflicting identity or state copies are never persisted in the manifest.

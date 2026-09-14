@@ -89,14 +89,33 @@ $owner = @{Authorization = 'Bearer local-owner-token'}
 $admin = @{Authorization = 'Bearer local-admin-token'}
 Invoke-RestMethod http://localhost:8000/role-assignments -Method Post -Headers $admin -ContentType 'application/json' -Body '{"subject":"builder","role":"AGENT_OWNER"}'
 $agent = Invoke-RestMethod http://localhost:8000/agents -Method Post -Headers $owner -ContentType 'application/json' -Body '{"name":"Trip Planner","description":"Plans trips"}'
-$version = Invoke-RestMethod "http://localhost:8000/agents/$($agent.id)/versions" -Method Post -Headers $owner -ContentType 'application/json' -Body '{"configuration":{"prompt":"Plan a trip","model":"fake","tools":[],"routing":{"tags":["travel"]}}}'
+$manifest = @{
+  manifest_schema_version = 1
+  manifest = @{
+    description = 'Plans trips and explains route choices.'
+    system_prompt = 'Create practical trip plans using declared logical dependencies.'
+    model = @{ provider = 'provider-neutral'; model = 'reasoning-medium'; parameters = @{} }
+    capabilities = @(@{ key = 'plan_trip'; description = 'Creates a trip plan from traveler constraints.' })
+    routing = @{
+      topics = @('trip_planning'); positive_utterances = @('Plan a weekend trip')
+      negative_utterances = @('Book this hotel'); required_entities = @('destination')
+      optional_entities = @('budget'); boundaries = @('Does not complete bookings')
+    }
+    tool_dependencies = @('maps.route:v3'); data_source_dependencies = @('travel-knowledge:v1')
+    input_schema_ref = 'trip_request:v1'; output_schema_ref = 'trip_plan:v1'
+    permissions = @{}; risk = @{ level = 'medium' }
+  }
+} | ConvertTo-Json -Depth 10
+$version = Invoke-RestMethod "http://localhost:8000/agents/$($agent.id)/versions" -Method Post -Headers $owner -ContentType 'application/json' -Body $manifest
 $promotion = Invoke-RestMethod "http://localhost:8000/versions/$($version.id)/promotions" -Method Post -Headers $owner -ContentType 'application/json' -Body '{"target":"DEV_READY"}'
 Invoke-RestMethod "http://localhost:8000/promotions/$($promotion.id)/decision" -Method Post -Headers $admin -ContentType 'application/json' -Body '{"outcome":"APPROVED","reason":"Configuration reviewed"}'
 Invoke-RestMethod "http://localhost:8000/versions/$($version.id)/promotions" -Headers $owner
 Invoke-RestMethod http://localhost:8000/audit-events -Headers $admin
+Invoke-RestMethod "http://localhost:8000/versions/$($version.id)/registry/DEV" -Method Post -Headers $admin
+Invoke-RestMethod 'http://localhost:8000/registry/capabilities?environment=DEV&topics=trip_planning' -Headers $owner
 ```
 
-Agent CRUD uses `/agents` and `/agents/{id}`; version creation/listing uses `/agents/{id}/versions`, and version read/update/delete uses `/versions/{id}`. Submitted versions are immutable. Promotion workflow state remains separate from AgentVersion lifecycle state.
+Agent CRUD uses `/agents` and `/agents/{id}`; version creation/listing uses `/agents/{id}/versions`, and version read/update/delete uses `/versions/{id}`. New versions should send a validated manifest as above. Existing opaque `configuration` payloads remain readable legacy versions but cannot be published. Submitted versions are immutable. Promotion workflow state remains separate from AgentVersion lifecycle state. The DEV publication example succeeds after the shown DEV_READY approval; UAT, STAGING and PROD require exact matching lifecycle states.
 
 The platform AGENT_OWNER grant above enables creating agents; it does not give
 access to other users' agents. Repeating an existing grant returns 409.
@@ -161,13 +180,13 @@ The current task sequence is:
 ```text
 001  Studio bootstrap                         DONE
 002  Studio RBAC + approval foundations       DONE
-003  Agent Manifest + Capability Registry
+003  Agent Manifest + Capability Registry      DONE
 004  Evaluation framework                     planned
 005  Promotion policies + hidden certification planned
 006  Super Agent runtime
 007  First travel vertical / Maps MCP         planned
 ```
 
-Use `codex/003-agent-manifest-capability-registry.md` next. The old
-`codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer;
-do not run it.
+Task 003 is complete. The old `codex/003-super-agent-skeleton.md` file is retained
+only as a deprecation pointer; do not run it. Follow the numbered roadmap when the
+next task prompt is added.

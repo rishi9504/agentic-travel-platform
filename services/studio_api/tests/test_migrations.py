@@ -15,6 +15,8 @@ def test_migration_round_trip_and_model_consistency(factory):
             "alembic_version", "agents", "agent_versions", "promotion_requests",
             "promotion_decisions", "audit_events",
             "role_assignments", "authorization_bootstrap", "promotion_reviews",
+            "capability_registry_entries",
+            "agent_manifests",
         }
         command.check(config)
 
@@ -52,4 +54,6 @@ def test_upgrade_preserves_legacy_ownership_decisions_and_audits(factory):
         assert connection.scalar(sa.select(sa.func.count()).select_from(events).where(events.c.action == "role.granted")) == 1
         version = connection.execute(sa.select(metadata.tables["agent_versions"])).mappings().one()
         assert version["frozen"] and version["configuration"] == {"prompt": "original"}
+        assert version["content_format"] == "LEGACY_CONFIGURATION"
+        assert connection.scalar(sa.select(sa.func.count()).select_from(metadata.tables["agent_manifests"])) == 0
         command.check(config)
