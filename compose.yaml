@@ -20,6 +20,9 @@ services:
       DATABASE_URL: postgresql+psycopg://studio:studio@postgres:5432/studio
       STUDIO_API_TOKENS: '${STUDIO_API_TOKENS:-{"local-admin-token":{"name":"reviewer"},"local-owner-token":{"name":"builder"},"local-evaluator-token":{"name":"evaluator"},"local-auditor-token":{"name":"auditor"},"local-user-token":{"name":"consumer"}}}'
       STUDIO_CORS_ORIGINS: '${STUDIO_CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}'
+      STUDIO_ARTIFACT_DIR: /artifacts
+    volumes:
+      - evaluation_artifacts:/artifacts
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -36,8 +39,12 @@ services:
     command: ["python", "-m", "services.studio_api.evaluation_worker"]
     environment:
       DATABASE_URL: postgresql+psycopg://studio:studio@postgres:5432/studio
+      STUDIO_ARTIFACT_DIR: /artifacts
+    volumes:
+      - evaluation_artifacts:/artifacts
     depends_on:
       postgres:
         condition: service_healthy
 volumes:
   studio_data:
+  evaluation_artifacts:

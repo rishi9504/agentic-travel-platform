@@ -15,8 +15,8 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 
 | Task | Prompt | Companion design note | Status |
 |---|---|---|---|
-| 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Implemented; conditionally accepted |
-| 004.1 | [`codex/004.1-evaluation-correctness-and-scale-hardening.md`](../../codex/004.1-evaluation-correctness-and-scale-hardening.md) | [`004.1-evaluation-correctness-and-scale-hardening.md`](004.1-evaluation-correctness-and-scale-hardening.md) | Ready for implementation |
+| 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Implemented and hardened |
+| 004.1 | [`codex/004.1-evaluation-correctness-and-scale-hardening.md`](../../codex/004.1-evaluation-correctness-and-scale-hardening.md) | [`004.1-evaluation-correctness-and-scale-hardening.md`](004.1-evaluation-correctness-and-scale-hardening.md) | Implemented |
 
 ## Required sections for future design notes
 

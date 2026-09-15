@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -142,6 +143,10 @@ class CapabilityRegistryEntry(Record, Base):
 
 class EvaluationDataset(Record, Base):
     __tablename__ = "evaluation_datasets"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('DEVELOPMENT','REGRESSION','HOLDOUT','CERTIFICATION')", name="ck_eval_dataset_purpose"),
+        CheckConstraint("visibility IN ('VISIBLE','HIDDEN')", name="ck_eval_dataset_visibility"),
+    )
     name: Mapped[str] = mapped_column(String(200), unique=True)
     description: Mapped[str] = mapped_column(String, default="")
     purpose: Mapped[str] = mapped_column(String(30))
@@ -151,7 +156,7 @@ class EvaluationDataset(Record, Base):
 
 class DatasetVersion(Record, Base):
     __tablename__ = "dataset_versions"
-    __table_args__ = (UniqueConstraint("dataset_id", "number"),)
+    __table_args__ = (UniqueConstraint("dataset_id", "number"), CheckConstraint("status IN ('DRAFT','PUBLISHED')", name="ck_dataset_version_status"))
     dataset_id: Mapped[str] = mapped_column(ForeignKey("evaluation_datasets.id"), index=True)
     number: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="DRAFT")
@@ -181,7 +186,9 @@ class EvaluatorDefinition(Record, Base):
 
 class EvaluatorVersion(Record, Base):
     __tablename__ = "evaluator_versions"
-    __table_args__ = (UniqueConstraint("evaluator_id", "number"),)
+    __table_args__ = (UniqueConstraint("evaluator_id", "number"),
+        CheckConstraint("family IN ('DETERMINISTIC','LLM_JUDGE','TRAJECTORY','SAFETY','RUN_AGGREGATE')", name="ck_evaluator_family"),
+        CheckConstraint("visibility IN ('VISIBLE','HIDDEN')", name="ck_evaluator_visibility"))
     evaluator_id: Mapped[str] = mapped_column(ForeignKey("evaluator_definitions.id"), index=True)
     number: Mapped[int] = mapped_column(Integer)
     metric_key: Mapped[str] = mapped_column(String(100))
@@ -204,7 +211,7 @@ class EvaluationSuite(Record, Base):
 
 class EvaluationSuiteVersion(Record, Base):
     __tablename__ = "evaluation_suite_versions"
-    __table_args__ = (UniqueConstraint("suite_id", "number"),)
+    __table_args__ = (UniqueConstraint("suite_id", "number"), CheckConstraint("visibility IN ('VISIBLE','HIDDEN')", name="ck_suite_visibility"))
     suite_id: Mapped[str] = mapped_column(ForeignKey("evaluation_suites.id"), index=True)
     number: Mapped[int] = mapped_column(Integer)
     aggregation: Mapped[dict] = mapped_column(JSON)
@@ -223,7 +230,9 @@ class SuiteEvaluator(Record, Base):
 
 class EvaluationRun(Record, Base):
     __tablename__ = "evaluation_runs"
-    __table_args__ = (UniqueConstraint("submitted_by", "idempotency_key", name="uq_evaluation_submission"),)
+    __table_args__ = (UniqueConstraint("submitted_by", "idempotency_key", name="uq_evaluation_submission"),
+        CheckConstraint("state IN ('MATERIALIZING','QUEUED','RUNNING','CANCELLING','COMPLETED','PARTIAL','FAILED','CANCELLED')", name="ck_evaluation_run_state"),
+        CheckConstraint("classification IN ('VISIBLE','HIDDEN')", name="ck_evaluation_run_classification"))
     target_type: Mapped[str] = mapped_column(String(30))
     target_version_id: Mapped[str] = mapped_column(ForeignKey("agent_versions.id"), index=True)
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), index=True)
@@ -237,26 +246,36 @@ class EvaluationRun(Record, Base):
     snapshot_hash: Mapped[str] = mapped_column(String(64))
     submitted_by: Mapped[str] = mapped_column(String(200))
     idempotency_key: Mapped[str] = mapped_column(String(200))
+    request_fingerprint: Mapped[str] = mapped_column(String(64), default="")
     classification: Mapped[str] = mapped_column(String(20))
     total_cases: Mapped[int] = mapped_column(Integer)
+    materialized_cases: Mapped[int] = mapped_column(Integer, default=0)
+    materialization_cursor: Mapped[int] = mapped_column(Integer, default=0)
+    materialization_error: Mapped[str | None] = mapped_column(String, nullable=True)
     completed_cases: Mapped[int] = mapped_column(Integer, default=0)
     failed_cases: Mapped[int] = mapped_column(Integer, default=0)
     cancellation_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class CaseExecution(Record, Base):
     __tablename__ = "case_executions"
-    __table_args__ = (UniqueConstraint("run_id", "case_id"),)
+    __table_args__ = (UniqueConstraint("run_id", "case_id"),
+        CheckConstraint("state IN ('PENDING','CLAIMED','RUNNING','RETRYABLE_FAILURE','TERMINAL_FAILURE','COMPLETED','CANCELLED')", name="ck_case_execution_state"),
+        CheckConstraint("error_category IS NULL OR error_category IN ('TARGET_FAILURE','EVALUATOR_FAILURE','INFRASTRUCTURE_FAILURE','TIMEOUT','RATE_LIMIT','AUTHENTICATION_FAILURE','INVALID_OUTPUT','POLICY_FAILURE','DEADLINE_EXCEEDED','BUDGET_EXCEEDED','CANCELLED')", name="ck_case_failure_category"))
     run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
     case_id: Mapped[str] = mapped_column(ForeignKey("evaluation_cases.id"))
     ordinal: Mapped[int] = mapped_column(Integer)
     state: Mapped[str] = mapped_column(String(30), default="PENDING", index=True)
     lease_owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     fencing_token: Mapped[str | None] = mapped_column(String(36), nullable=True)
     attempt_count: Mapped[int] = mapped_column(Integer, default=0)
+    logical_invocation_id: Mapped[str] = mapped_column(String(64), default="")
     execution_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -272,6 +291,7 @@ class ExecutionAttempt(Record, Base):
     state: Mapped[str] = mapped_column(String(20))
     worker_id: Mapped[str] = mapped_column(String(200))
     fencing_token: Mapped[str] = mapped_column(String(36))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     failure_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
     retryable: Mapped[bool] = mapped_column(Boolean, default=False)
     error_message: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -297,6 +317,7 @@ class RunMetric(Record, Base):
     run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
     metric_key: Mapped[str] = mapped_column(String(100))
     value: Mapped[float] = mapped_column(Float)
+    decimal_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 8), nullable=True)
     sample_count: Mapped[int] = mapped_column(Integer)
     aggregation: Mapped[str] = mapped_column(String(30))
     unit: Mapped[str | None] = mapped_column(String(30), nullable=True)
@@ -324,6 +345,23 @@ class QualityObservation(Record, Base):
     suite_version_id: Mapped[str] = mapped_column(ForeignKey("evaluation_suite_versions.id"))
     metric_key: Mapped[str] = mapped_column(String(100))
     value: Mapped[float] = mapped_column(Float)
+    decimal_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 8), nullable=True)
     sample_count: Mapped[int] = mapped_column(Integer)
     context: Mapped[str] = mapped_column(String(30), default="OFFLINE")
     provenance: Mapped[dict] = mapped_column(JSON)
+
+
+class EvaluationExecutionGrant(Record, Base):
+    __tablename__ = "evaluation_execution_grants"
+    __table_args__ = (UniqueConstraint("run_id"), CheckConstraint("operation = 'EVALUATE'", name="ck_execution_grant_operation"))
+    run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
+    target_version_id: Mapped[str] = mapped_column(ForeignKey("agent_versions.id"))
+    environment: Mapped[str] = mapped_column(String(30), default="EVALUATION")
+    operation: Mapped[str] = mapped_column(String(30), default="EVALUATE")
+    issuer: Mapped[str] = mapped_column(String(200))
+    service_principal: Mapped[str] = mapped_column(String(200), default="evaluation-worker")
+    policy_version: Mapped[str] = mapped_column(String(30), default="evaluation-grant-v1")
+    deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    revocation_reason: Mapped[str | None] = mapped_column(String, nullable=True)

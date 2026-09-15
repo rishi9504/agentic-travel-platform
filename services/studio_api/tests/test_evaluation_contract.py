@@ -8,3 +8,8 @@ def test_frontend_evaluation_contract_paths_match_openapi(client):
     for path, methods in contract["paths"].items():
         assert path in paths, f"Frontend contract path missing from OpenAPI: {path}"
         for method in methods: assert method in paths[path], f"Frontend contract method missing: {method.upper()} {path}"
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+    for schema, required in contract["schemas"].items():
+        assert schema in schemas
+        available = set(schemas[schema].get("properties", {}))
+        assert set(required) <= available, f"Frontend fields missing from OpenAPI {schema}: {set(required) - available}"

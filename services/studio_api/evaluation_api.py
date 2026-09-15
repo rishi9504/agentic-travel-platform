@@ -1,16 +1,19 @@
 """Authorization-safe REST surface for evaluation assets, runs, and evidence."""
 from datetime import datetime, timezone
+import os
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import exists, select
 
 from . import authorization as auth, domain, evaluation_domain as evaluation
 from .errors import DomainError
+from .artifacts import LocalArtifactStore
+from .evaluation_observability import telemetry
 from .models import (
     AgentVersion, CaseExecution, DatasetVersion, EvaluationCase, EvaluationDataset,
-    EvaluationResult, EvaluationRun, EvaluationSuite, EvaluationSuiteVersion,
+    EvaluationArtifact, EvaluationExecutionGrant, EvaluationResult, EvaluationRun, EvaluationSuite, EvaluationSuiteVersion,
     EvaluatorDefinition, EvaluatorVersion, ExecutionAttempt, RunMetric, SuiteEvaluator,
 )
 
@@ -67,6 +70,45 @@ class RunInput(Input):
     invocation_configuration: dict = Field(default_factory=lambda: {"fixture": "deterministic-v1"})
 
 
+class MetricOutput(BaseModel):
+    id: str
+    metric_key: str
+    value: float
+    decimal_value: float | None = None
+    sample_count: int
+    aggregation: str
+    unit: str | None = None
+    provenance: dict
+    created_at: datetime
+
+
+class RunOutput(BaseModel):
+    id: str
+    target_type: str
+    target_version_id: str
+    agent_id: str
+    state: str
+    classification: str
+    submitted_by: str
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    certification_summary: str | None = None
+    dataset_version_id: str | None = None
+    suite_version_id: str | None = None
+    baseline_run_id: str | None = None
+    snapshot_hash: str | None = None
+    execution_policy: dict | None = None
+    invocation_adapter_key: str | None = None
+    total_cases: int | None = None
+    materialized_cases: int | None = None
+    materialization_cursor: int | None = None
+    completed_cases: int | None = None
+    failed_cases: int | None = None
+    metrics: list[MetricOutput] = Field(default_factory=list)
+    comparison: list[dict] | None = None
+
+
 def values(obj, exclude=()):
     result = {column.name: getattr(obj, column.name) for column in obj.__table__.columns if column.name not in exclude}
     return {key: value.replace(tzinfo=timezone.utc) if isinstance(value, datetime) and value.tzinfo is None else value for key, value in result.items()}
@@ -74,6 +116,7 @@ def values(obj, exclude=()):
 
 def create_router(session, principal):
     router = APIRouter(tags=["Evaluation"])
+    artifact_store = LocalArtifactStore(os.getenv("STUDIO_ARTIFACT_DIR", ".evaluation-artifacts"))
 
     def hidden_allowed(db, actor): return evaluation.can_read_hidden(db, actor)
     def dataset_or_404(db, actor, id):
@@ -83,15 +126,17 @@ def create_router(session, principal):
     def dataset_version_or_404(db, actor, id):
         obj = db.get(DatasetVersion, id)
         if obj is None: raise DomainError("Resource not found", 404)
-        dataset_or_404(db, actor, obj.dataset_id); return obj
+        dataset_or_404(db, actor, obj.dataset_id)
+        auth.require_any_scope(db, actor, "evaluation.summary.read"); return obj
     def evaluator_version_or_404(db, actor, id):
         obj = db.get(EvaluatorVersion, id)
         if obj is None or (obj.visibility == "HIDDEN" and not hidden_allowed(db, actor)): raise DomainError("Resource not found", 404)
+        auth.require_any_scope(db, actor, "evaluation.summary.read")
         return obj
     def suite_version_or_404(db, actor, id):
         obj = db.get(EvaluationSuiteVersion, id)
         if obj is None or (obj.visibility == "HIDDEN" and not hidden_allowed(db, actor)): raise DomainError("Resource not found", 404)
-        return obj
+        auth.require_any_scope(db, actor, "evaluation.summary.read"); return obj
 
     @router.post("/evaluation-datasets", status_code=201)
     def create_dataset(body: DatasetInput, db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -197,18 +242,18 @@ def create_router(session, principal):
     def suite_version(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
         return suite_view(db, suite_version_or_404(db, actor, id))
 
-    @router.post("/evaluation-runs", status_code=202)
+    @router.post("/evaluation-runs", status_code=202, response_model=RunOutput, response_model_exclude_none=True)
     def submit(body: RunInput, idempotency_key: str = Header(min_length=1, max_length=200, alias="Idempotency-Key"), db=Depends(session, scope="function"), actor=Depends(principal)):
         run = evaluation.submit_run(db, actor, idempotency_key=idempotency_key, **body.model_dump())
         return run_summary(db, actor, run)
 
-    @router.get("/versions/{id}/evaluation-runs")
+    @router.get("/versions/{id}/evaluation-runs", response_model=list[RunOutput], response_model_exclude_none=True)
     def runs(id: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), db=Depends(session, scope="function"), actor=Depends(principal)):
         version = domain.get(db, AgentVersion, id); auth.require(db, actor, "evaluation.summary.read", version.agent_id)
         rows = db.scalars(select(EvaluationRun).where(EvaluationRun.target_version_id == id).order_by(EvaluationRun.created_at.desc()).offset(offset).limit(limit)).all()
         return [run_summary(db, actor, row) for row in rows]
 
-    @router.get("/evaluation-runs/{id}")
+    @router.get("/evaluation-runs/{id}", response_model=RunOutput, response_model_exclude_none=True)
     def run(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
         obj = domain.get(db, EvaluationRun, id); auth.require(db, actor, "evaluation.summary.read", obj.agent_id)
         return run_summary(db, actor, obj, include_comparison=True)
@@ -221,9 +266,37 @@ def create_router(session, principal):
         rows = db.scalars(select(CaseExecution).where(CaseExecution.run_id == id).order_by(CaseExecution.ordinal).offset(offset).limit(limit)).all()
         return [case_view(db, row) for row in rows]
 
-    @router.post("/evaluation-runs/{id}/cancel")
+    @router.post("/evaluation-runs/{id}/cancel", response_model=RunOutput, response_model_exclude_none=True)
     def cancel(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
         return run_summary(db, actor, evaluation.cancel_run(db, actor, id))
+
+    @router.post("/evaluation-runs/{id}/execution-grant/revoke")
+    def revoke_execution_grant(id: str, body: NamedInput, db=Depends(session, scope="function"), actor=Depends(principal)):
+        run = domain.get(db, EvaluationRun, id); auth.require(db, actor, "policy.override", run.agent_id)
+        grant = db.scalar(select(EvaluationExecutionGrant).where(EvaluationExecutionGrant.run_id == run.id))
+        if grant is None: raise DomainError("Resource not found", 404)
+        if grant.revoked_at is None:
+            grant.revoked_at, grant.revoked_by, grant.revocation_reason = datetime.now(timezone.utc), actor.name, body.description or body.name
+            if run.state not in {"COMPLETED", "PARTIAL", "FAILED", "CANCELLED", "CANCELLING"}:
+                evaluation.transition_run(run, "CANCELLING"); run.cancellation_requested = True
+            domain.audit(db, actor, "evaluation.execution_grant.revoked", run, agent_id=run.agent_id, classification=run.classification)
+        return {"run_id": run.id, "revoked": True, "revoked_at": grant.revoked_at}
+
+    @router.get("/evaluation-artifacts/{id}")
+    def artifact(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
+        item = domain.get(db, EvaluationArtifact, id); run = domain.get(db, EvaluationRun, item.run_id)
+        permission = "evaluation.hidden.detail.read" if item.visibility == "HIDDEN" else "evaluation.visible.detail.read"
+        auth.require(db, actor, permission, run.agent_id)
+        content = artifact_store.get(item.store_key)
+        import hashlib
+        if len(content) != item.size_bytes or hashlib.sha256(content).hexdigest() != item.content_hash:
+            raise DomainError("Artifact integrity verification failed", 409)
+        return Response(content, media_type=item.media_type, headers={"ETag": item.content_hash})
+
+    @router.get("/evaluation-operations/metrics")
+    def operational_metrics(db=Depends(session, scope="function"), actor=Depends(principal)):
+        auth.require_any_scope(db, actor, "evaluation.run.recover")
+        return telemetry.snapshot()
 
     return router
 
@@ -243,11 +316,15 @@ def run_summary(db, actor, run, include_comparison=False):
             "created_at": run.created_at, "started_at": run.started_at, "finished_at": run.finished_at}
     if not hidden_reveal:
         return {**base, "certification_summary": "RESTRICTED", "metrics": [], "comparison": None}
+    if include_comparison and run.baseline_run_id:
+        baseline = domain.get(db, EvaluationRun, run.baseline_run_id)
+        auth.require(db, actor, "evaluation.summary.read", baseline.agent_id)
     metrics = [values(x) for x in db.scalars(select(RunMetric).where(RunMetric.run_id == run.id).order_by(RunMetric.metric_key))]
     detail = {"dataset_version_id": run.dataset_version_id, "suite_version_id": run.suite_version_id,
               "baseline_run_id": run.baseline_run_id, "snapshot_hash": run.snapshot_hash,
               "execution_policy": run.execution_policy, "invocation_adapter_key": run.invocation_adapter_key,
-              "total_cases": run.total_cases, "completed_cases": run.completed_cases, "failed_cases": run.failed_cases,
+              "total_cases": run.total_cases, "materialized_cases": run.materialized_cases,
+              "materialization_cursor": run.materialization_cursor, "completed_cases": run.completed_cases, "failed_cases": run.failed_cases,
               "metrics": metrics, "comparison": evaluation.metric_comparison(db, run) if include_comparison else None}
     return {**base, **detail}
 

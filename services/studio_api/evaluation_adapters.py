@@ -7,16 +7,17 @@ from uuid import uuid4
 
 FAILURE_CATEGORIES = {
     "TARGET_FAILURE", "EVALUATOR_FAILURE", "INFRASTRUCTURE_FAILURE", "TIMEOUT",
-    "RATE_LIMIT", "INVALID_OUTPUT", "POLICY_FAILURE", "CANCELLED",
+    "RATE_LIMIT", "AUTHENTICATION_FAILURE", "INVALID_OUTPUT", "POLICY_FAILURE",
+    "DEADLINE_EXCEEDED", "BUDGET_EXCEEDED", "CANCELLED",
 }
 
 
 class AdapterFailure(Exception):
-    def __init__(self, category: str, message: str, retryable: bool = False):
+    def __init__(self, category: str, message: str, retryable: bool = False, retry_after_seconds: float | None = None):
         if category not in FAILURE_CATEGORIES:
             raise ValueError("Unknown evaluation failure category")
         super().__init__(message)
-        self.category, self.retryable = category, retryable
+        self.category, self.retryable, self.retry_after_seconds = category, retryable, retry_after_seconds
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,7 @@ class FakeAgentVersionInvoker:
             estimated_cost=str(Decimal(str(case_input.get("estimated_cost", "0")))),
             currency=str(case_input.get("currency", "USD")),
             trace_id=str(uuid4()), correlation_id=context["correlation_id"],
+            artifacts=case_input.get("artifacts", []),
         )
 
 

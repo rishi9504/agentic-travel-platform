@@ -51,7 +51,7 @@ def test_builder_and_owner_delegation(client, version):
     request = submit(client, version).json()
     assert client.patch(f"/versions/{id}", headers=headers("builder"), json={"configuration": {}}).status_code == 409
     assert decide(client, request, token="builder").status_code == 403
-    assert client.post(f"/versions/{id}/evaluations/hidden", headers=headers("builder")).status_code == 403
+    assert client.post(f"/versions/{id}/evaluations/hidden", headers=headers("builder")).status_code == 404
 
 
 @pytest.mark.parametrize("token,subject,role", [("evaluator", "evaluator", "EVALUATOR"), ("viewer", "auditor", "AUDITOR"), ("user", "consumer", "AUTHENTICATED_USER")])
@@ -123,12 +123,10 @@ def test_bootstrap_is_one_shot_even_after_admin_revocation(factory):
             seed_admin(db, "attacker")
 
 
-def test_evaluation_hooks_do_not_certify_or_expose_hidden_results(client, version):
+def test_deprecated_evaluation_hook_is_removed(client, version):
     id = version["id"]
     grant(client, version["agent_id"], "evaluator", "EVALUATOR")
     for kind, token in [("visible", "owner"), ("certification", "evaluator"), ("hidden", "admin")]:
         response = client.post(f"/versions/{id}/evaluations/{kind}", headers=headers(token))
-        assert response.status_code == 200 and response.json()["status"] == "NOT_IMPLEMENTED"
-    for token in ["owner", "evaluator", "viewer", "user"]:
-        assert client.post(f"/versions/{id}/evaluations/hidden", headers=headers(token)).status_code == 403
+        assert response.status_code == 404
     assert client.get(f"/versions/{id}").json()["state"] == "DRAFT"

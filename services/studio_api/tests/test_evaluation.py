@@ -69,7 +69,7 @@ def test_exact_immutable_run_executes_asynchronously_and_preserves_lifecycle(cli
     assert submit_run(client, version["id"], dv, sv).status_code == 409
     frozen = freeze(client, version)
     response = submit_run(client, version["id"], dv, sv)
-    assert response.status_code == 202 and response.json()["state"] == "QUEUED"
+    assert response.status_code == 202 and response.json()["state"] == "MATERIALIZING"
     run_id = response.json()["id"]
     assert submit_run(client, version["id"], dv, sv).json()["id"] == run_id
     assert EvaluationWorker(factory).drain() == 2

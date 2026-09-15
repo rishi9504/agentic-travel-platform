@@ -81,7 +81,7 @@ def serialize(obj):
 
 
 def create_app(factory=None, tokens=None, capability_search=None, cors_origins=None):
-    app = FastAPI(title="Studio API", version="0.4.0")
+    app = FastAPI(title="Studio API", version="0.4.1")
     factory = factory or session_factory()
     capability_search = capability_search or registry.SqlCapabilitySearch()
     # Tokens map to server-configured identities; callers cannot choose a role.
@@ -311,10 +311,6 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
     def reviews(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
         read_promotion(db, actor, id)
         return [serialize(x) for x in db.scalars(select(PromotionReview).where(PromotionReview.request_id == id).order_by(PromotionReview.created_at, PromotionReview.id))]
-
-    @app.post("/versions/{id}/evaluations/{kind}")
-    def evaluation(id: str, kind: Literal["visible", "certification", "hidden"], db=Depends(session, scope="function"), actor=Depends(principal)):
-        return domain.evaluation_hook(db, id, kind, actor)
 
     @app.post("/versions/{id}/registry/{environment}", status_code=201)
     def publish_capabilities(id: str, environment: Literal["DEV", "UAT", "STAGING", "PROD"], db=Depends(session, scope="function"), actor=Depends(principal)):

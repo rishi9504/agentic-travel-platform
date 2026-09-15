@@ -140,7 +140,18 @@ $env:DATABASE_URL = 'postgresql+psycopg://studio:studio@127.0.0.1:5432/studio?co
 
 Worker IDs are unique by default. If a worker stops after claiming a case, another
 worker reclaims it after the 60-second lease expires; fencing rejects a late result
-from the original worker. Use `--once` for a bounded drain.
+from the original worker. Workers renew leases during bounded target/evaluator calls,
+materialize large datasets in batches, and run reconciliation while idle. Use
+`--once` for a bounded drain or run an explicit repair pass with:
+
+```powershell
+.venv/Scripts/python.exe -m services.studio_api.evaluation_worker --reconcile-once
+```
+
+Accepted runs use a durable, non-secret execution grant and continue after logout or
+browser closure. A Super Admin can revoke that authority through
+`POST /evaluation-runs/{run_id}/execution-grant/revoke`. Current RBAC is always
+rechecked for reads, comparisons, cancellation and artifact retrieval.
 
 ## Exercise the Studio API
 
@@ -245,11 +256,11 @@ The current task sequence is:
 003    Agent Manifest + Capability Registry     DONE
 003.5  Studio Developer Console + Dev Auth      DONE
 004    Evaluation Platform                      DONE
-004.1  Evaluation correctness + scale hardening NEXT
-005    Promotion policies + hidden certification planned
+004.1  Evaluation correctness + scale hardening DONE
+005    Promotion policies + hidden certification NEXT
 006    Super Agent runtime                      planned
 007    First travel vertical / Maps MCP         planned
 ```
 
-Run Task 004.1 next. See `codex/README.md` for the canonical task index.
+Run Task 005 next. See `codex/README.md` for the canonical task index.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.

@@ -1,9 +1,10 @@
 """Evaluation resource lifecycle, immutable provenance, submission, and visibility policy."""
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from . import authorization as auth, domain
 from .errors import DomainError
@@ -11,7 +12,7 @@ from .evaluation_adapters import EVALUATOR_ADAPTERS, TARGET_INVOKERS
 from .models import (
     Agent, AgentManifestRecord, AgentVersion, CaseExecution, DatasetVersion, EvaluationCase,
     EvaluationDataset, EvaluationRun, EvaluationSuite, EvaluationSuiteVersion,
-    EvaluatorDefinition, EvaluatorVersion, RunMetric, SuiteEvaluator,
+    EvaluationExecutionGrant, EvaluatorDefinition, EvaluatorVersion, RunMetric, SuiteEvaluator,
 )
 
 PURPOSES = {"DEVELOPMENT", "REGRESSION", "HOLDOUT", "CERTIFICATION"}
@@ -19,19 +20,22 @@ VISIBILITIES = {"VISIBLE", "HIDDEN"}
 FAMILIES = {"DETERMINISTIC", "LLM_JUDGE", "TRAJECTORY", "SAFETY", "RUN_AGGREGATE"}
 SEVERITIES = {"INFO", "WARNING", "CRITICAL"}
 RUN_TRANSITIONS = {
-    "QUEUED": {"RUNNING", "CANCELLING", "CANCELLED"},
+    "MATERIALIZING": {"QUEUED", "FAILED", "CANCELLING", "CANCELLED"},
+    "QUEUED": {"RUNNING", "PARTIAL", "FAILED", "CANCELLING", "CANCELLED"},
     "RUNNING": {"COMPLETED", "PARTIAL", "FAILED", "CANCELLING"},
     "CANCELLING": {"CANCELLED"},
     "COMPLETED": set(), "PARTIAL": set(), "FAILED": set(), "CANCELLED": set(),
 }
 CASE_TRANSITIONS = {
-    "PENDING": {"CLAIMED", "CANCELLED"}, "CLAIMED": {"RUNNING", "PENDING", "CANCELLED"},
+    "PENDING": {"CLAIMED", "TERMINAL_FAILURE", "CANCELLED"}, "CLAIMED": {"RUNNING", "PENDING", "CANCELLED"},
     "RUNNING": {"COMPLETED", "RETRYABLE_FAILURE", "TERMINAL_FAILURE", "CANCELLED"},
     "RETRYABLE_FAILURE": {"PENDING", "TERMINAL_FAILURE", "CANCELLED"},
     "COMPLETED": set(), "TERMINAL_FAILURE": set(), "CANCELLED": set(),
 }
-DEFAULT_POLICY = {"max_concurrency": 4, "case_timeout_seconds": 30, "max_target_retries": 2,
-                  "max_evaluator_retries": 2, "backoff_seconds": 0, "seed": 0}
+DEFAULT_POLICY = {"max_concurrency": 4, "case_timeout_seconds": 30, "evaluator_timeout_seconds": 30,
+                  "run_timeout_seconds": 3600, "max_target_retries": 2, "max_evaluator_retries": 2,
+                  "backoff_seconds": 0, "max_backoff_seconds": 60, "materialization_batch_size": 100,
+                  "max_cases": 10000, "max_tokens": 1000000, "max_cost_microunits": 100000000, "seed": 0}
 
 
 def canonical_hash(value) -> str:
@@ -114,6 +118,7 @@ def create_evaluator_version(db, actor, evaluator_id, metric_key, family, config
     evaluator = domain.get(db, EvaluatorDefinition, evaluator_id)
     if family not in FAMILIES or visibility not in VISIBILITIES or severity not in SEVERITIES or adapter_key not in EVALUATOR_ADAPTERS:
         raise DomainError("Invalid or untrusted evaluator configuration", 422)
+    if family == "RUN_AGGREGATE": raise DomainError("Run-level evaluators are not supported yet", 422)
     auth.require(db, actor, _asset_permission(visibility))
     number = db.scalar(select(func.coalesce(func.max(EvaluatorVersion.number), 0)).where(EvaluatorVersion.evaluator_id == evaluator.id)) + 1
     content = {"metric_key": metric_key, "family": family, "configuration": configuration, "requires_reference": requires_reference,
@@ -134,6 +139,9 @@ def create_suite_version(db, actor, suite_id, evaluator_version_ids, aggregation
     suite = domain.get(db, EvaluationSuite, suite_id)
     if not evaluator_version_ids or len(set(evaluator_version_ids)) != len(evaluator_version_ids):
         raise DomainError("A suite requires unique evaluator versions", 422)
+    aggregation = aggregation or {"method": "mean", "missing": "exclude_and_report"}
+    if aggregation != {"method": "mean", "missing": "exclude_and_report"}:
+        raise DomainError("Only mean aggregation with exclude_and_report missing values is supported", 422)
     evaluators = [domain.get(db, EvaluatorVersion, id) for id in evaluator_version_ids]
     visibility = "HIDDEN" if any(item.visibility == "HIDDEN" for item in evaluators) else "VISIBLE"
     auth.require(db, actor, _asset_permission(visibility))
@@ -150,7 +158,10 @@ def create_suite_version(db, actor, suite_id, evaluator_version_ids, aggregation
 
 def _validated_policy(policy):
     result = {**DEFAULT_POLICY, **(policy or {})}
-    integer_limits = {"max_concurrency": (1, 32), "case_timeout_seconds": (1, 3600), "max_target_retries": (0, 10), "max_evaluator_retries": (0, 10), "backoff_seconds": (0, 300), "seed": (0, 2**31 - 1)}
+    integer_limits = {"max_concurrency": (1, 32), "case_timeout_seconds": (1, 3600), "evaluator_timeout_seconds": (1, 3600),
+        "run_timeout_seconds": (1, 86400), "max_target_retries": (0, 10), "max_evaluator_retries": (0, 10),
+        "backoff_seconds": (0, 300), "max_backoff_seconds": (1, 3600), "materialization_batch_size": (1, 1000),
+        "max_cases": (1, 1000000), "max_tokens": (1, 1000000000), "max_cost_microunits": (1, 1000000000000), "seed": (0, 2**31 - 1)}
     if set(result) != set(DEFAULT_POLICY) or any(not isinstance(result[k], int) or not lo <= result[k] <= hi for k, (lo, hi) in integer_limits.items()):
         raise DomainError("Invalid execution policy", 422)
     return result
@@ -158,8 +169,6 @@ def _validated_policy(policy):
 
 def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_id, idempotency_key,
                execution_policy=None, baseline_run_id=None, invocation_adapter_key="fake.agent_version.v1", invocation_configuration=None):
-    existing = db.scalar(select(EvaluationRun).where(EvaluationRun.submitted_by == actor.name, EvaluationRun.idempotency_key == idempotency_key))
-    if existing: return existing
     target = domain.get(db, AgentVersion, target_version_id)
     agent = db.get(Agent, target.agent_id)
     if not target.frozen or agent.archived: raise DomainError("Evaluation requires an exact immutable, active AgentVersion")
@@ -172,9 +181,11 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
     if invocation_adapter_key not in TARGET_INVOKERS: raise DomainError("Untrusted target invocation adapter", 422)
     if baseline_run_id:
         baseline = domain.get(db, EvaluationRun, baseline_run_id)
+        auth.require(db, actor, "evaluation.summary.read", baseline.agent_id)
         if baseline.dataset_version_id != dataset_version.id or baseline.suite_version_id != suite_version.id or baseline.state not in {"COMPLETED", "PARTIAL"}:
             raise DomainError("Baseline run is not compatible")
     policy, invocation_configuration = _validated_policy(execution_policy), invocation_configuration or {"fixture": "deterministic-v1"}
+    if dataset_version.case_count > policy["max_cases"]: raise DomainError("Dataset exceeds the run case budget", 422)
     manifest = db.get(AgentManifestRecord, target.id)
     target_hash = canonical_hash({"id": target.id, "number": target.number, "state": target.state,
                                   "content": manifest.document if manifest else target.configuration})
@@ -182,14 +193,30 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
                 "dataset_version": {"id": dataset_version.id, "content_hash": dataset_version.content_hash},
                 "suite_version": {"id": suite_version.id, "content_hash": suite_version.content_hash},
                 "execution_policy": policy, "invocation": {"adapter_key": invocation_adapter_key, "configuration": invocation_configuration}}
+    request_fingerprint = canonical_hash({**snapshot, "baseline_run_id": baseline_run_id})
+    existing = db.scalar(select(EvaluationRun).where(EvaluationRun.submitted_by == actor.name, EvaluationRun.idempotency_key == idempotency_key))
+    if existing:
+        auth.require(db, actor, "evaluation.summary.read", existing.agent_id)
+        if existing.request_fingerprint != request_fingerprint:
+            raise DomainError("Idempotency key was already used for a different evaluation request")
+        return existing
+    now = datetime.now(timezone.utc)
     run = EvaluationRun(target_type="AGENT_VERSION", target_version_id=target.id, agent_id=target.agent_id,
         dataset_version_id=dataset_version.id, suite_version_id=suite_version.id, baseline_run_id=baseline_run_id,
         execution_policy=policy, invocation_adapter_key=invocation_adapter_key, invocation_configuration=invocation_configuration,
         snapshot_hash=canonical_hash(snapshot), submitted_by=actor.name, idempotency_key=idempotency_key,
-        classification=classification, total_cases=dataset_version.case_count)
-    db.add(run); db.flush()
-    cases = db.scalars(select(EvaluationCase).where(EvaluationCase.dataset_version_id == dataset_version.id).order_by(EvaluationCase.ordinal)).all()
-    for case in cases: db.add(CaseExecution(run_id=run.id, case_id=case.id, ordinal=case.ordinal))
+        request_fingerprint=request_fingerprint, classification=classification, total_cases=dataset_version.case_count,
+        state="MATERIALIZING", deadline_at=now + timedelta(seconds=policy["run_timeout_seconds"]))
+    try:
+        with db.begin_nested():
+            db.add(run); db.flush()
+    except IntegrityError:
+        existing = db.scalar(select(EvaluationRun).where(EvaluationRun.submitted_by == actor.name, EvaluationRun.idempotency_key == idempotency_key))
+        if not existing or existing.request_fingerprint != request_fingerprint:
+            raise DomainError("Idempotency key was already used for a different evaluation request")
+        auth.require(db, actor, "evaluation.summary.read", existing.agent_id)
+        return existing
+    db.add(EvaluationExecutionGrant(run_id=run.id, target_version_id=target.id, issuer=actor.name, deadline_at=run.deadline_at))
     action = "evaluation.certification.submitted" if classification == "HIDDEN" else "evaluation.run.submitted"
     domain.audit(db, actor, action, run, agent_id=target.agent_id, classification=classification)
     return run

@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import func, select
@@ -143,3 +144,66 @@ def test_evaluation_skip_locked_claims_and_single_finalize(factory, client, vers
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(finalize, range(2)))
     assert sorted(results) == [False, True]
+
+
+def test_evaluation_concurrent_last_cases_finalize_once(factory, client, version):
+    if factory.kw["bind"].dialect.name != "postgresql": pytest.skip("Requires PostgreSQL")
+    from services.studio_api.evaluation_adapters import ExecutionResult, evaluator_adapter
+    from services.studio_api.evaluation_worker import DatabaseJobDispatcher, EvaluationWorker
+    from services.studio_api.models import EvaluationRun, RunMetric
+    from .test_evaluation import assets, freeze, submit_run
+    _, dataset, _, suite = assets(client, suffix="-two-last"); freeze(client, version)
+    run = submit_run(client, version["id"], dataset, suite, key="two-last").json()
+    dispatcher = DatabaseJobDispatcher(factory)
+    works = [dispatcher.claim("a"), dispatcher.claim("b")]
+    assert all(works)
+    barrier = Barrier(2)
+    def finish(work):
+        execution = ExecutionResult(output=work.case_input["fixture_output"])
+        outcomes = [(item, evaluator_adapter(item["adapter_key"]).evaluate(execution, work.reference, item["configuration"])) for item in work.evaluators]
+        barrier.wait(timeout=10)
+        return EvaluationWorker(factory)._finalize_success(work, execution, outcomes)
+    with ThreadPoolExecutor(max_workers=2) as pool: assert all(pool.map(finish, works))
+    with factory() as db:
+        assert db.get(EvaluationRun, run["id"]).state == "COMPLETED"
+        keys = db.scalars(select(RunMetric.metric_key).where(RunMetric.run_id == run["id"])).all()
+        assert len(keys) == len(set(keys)) and keys
+
+
+def test_evaluation_fairness_and_concurrent_cancellation_reconciliation(factory, client, version):
+    if factory.kw["bind"].dialect.name != "postgresql": pytest.skip("Requires PostgreSQL")
+    from services.studio_api.evaluation_worker import DatabaseJobDispatcher, EvaluationReconciler
+    from services.studio_api.models import CaseExecution, EvaluationRun
+    from .test_evaluation import assets, freeze, submit_run
+    _, dataset, _, suite = assets(client, suffix="-fair"); freeze(client, version)
+    policy = {**__import__('services.studio_api.evaluation_domain', fromlist=['DEFAULT_POLICY']).DEFAULT_POLICY, "max_concurrency": 1}
+    first = submit_run(client, version["id"], dataset, suite, key="fair-a", policy=policy).json()
+    second = submit_run(client, version["id"], dataset, suite, key="fair-b", policy=policy).json()
+    dispatcher = DatabaseJobDispatcher(factory); abandoned = dispatcher.claim("dead", 1); other = dispatcher.claim("fair", 1)
+    assert abandoned.run_id == first["id"] and other.run_id == second["id"]
+    response = client.post(f"/evaluation-runs/{first['id']}/cancel", headers={"Authorization": "Bearer admin"})
+    assert response.status_code == 200
+    with factory.begin() as db:
+        case = db.get(CaseExecution, abandoned.case_execution_id); case.lease_expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    barrier = Barrier(2)
+    def reconcile(_): barrier.wait(timeout=10); return EvaluationReconciler(factory).reconcile_one()
+    with ThreadPoolExecutor(max_workers=2) as pool: list(pool.map(reconcile, range(2)))
+    with factory() as db: assert db.get(EvaluationRun, first["id"]).state == "CANCELLED"
+
+
+def test_concurrent_identical_evaluation_submission_returns_one_run(factory, client, version):
+    if factory.kw["bind"].dialect.name != "postgresql": pytest.skip("Requires PostgreSQL")
+    from services.studio_api import evaluation_domain
+    from services.studio_api.authorization import Principal
+    from services.studio_api.models import EvaluationRun
+    from .test_evaluation import assets, freeze
+    _, dataset, _, suite = assets(client, suffix="-idem"); freeze(client, version)
+    barrier = Barrier(2)
+    def create(_):
+        barrier.wait(timeout=10)
+        with factory.begin() as db:
+            return evaluation_domain.submit_run(db, Principal("builder"), version["id"], dataset["id"], suite["id"], "concurrent-key").id
+    with ThreadPoolExecutor(max_workers=2) as pool: ids = list(pool.map(create, range(2)))
+    assert ids[0] == ids[1]
+    with factory() as db:
+        assert db.scalar(select(func.count()).select_from(EvaluationRun).where(EvaluationRun.id == ids[0])) == 1
