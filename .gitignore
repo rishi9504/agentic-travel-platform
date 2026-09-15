@@ -5,3 +5,6 @@ __pycache__/
 *.egg-info/
 .env
 *.db
+node_modules/
+dist/
+*.tsbuildinfo

@@ -1,0 +1,17 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useApi } from "../api/ApiContext";
+import { Badge, Empty, ErrorNotice, Loading, PermissionAction } from "../components/Status";
+
+export function Registry() {
+  const api = useApi(), cache = useQueryClient(), [environment, setEnvironment] = useState("DEV"), [filters, setFilters] = useState({ capability: "", topic: "", text: "", active: true });
+  const params = new URLSearchParams({ environment, active_only: String(filters.active) }); if (filters.capability) params.set("capability", filters.capability); if (filters.topic) params.append("topics", filters.topic); if (filters.text) params.set("text", filters.text);
+  const entries = useQuery({ queryKey: ["registry", environment, filters], queryFn: () => api.registry(params), retry: false });
+  const permissions = useQuery({ queryKey: ["permissions", "platform"], queryFn: api.platformPermissions });
+  useEffect(() => { if (permissions.data?.permissions.includes("runtime.consume") && !permissions.data.permissions.includes("registry.read")) setEnvironment("PROD"); }, [permissions.data]);
+  const retire = useMutation({ mutationFn: ({ id, status }: { id: string; status: "UNPUBLISHED" | "DEPRECATED" }) => api.retire(id, status), onSuccess: () => cache.invalidateQueries({ queryKey: ["registry"] }) });
+  function search(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const d = new FormData(event.currentTarget); setFilters({ capability: String(d.get("capability")), topic: String(d.get("topic")), text: String(d.get("text")), active: d.get("active") === "on" }); }
+  return <div className="stack"><section className="card"><form className="filters" onSubmit={search}><label>Environment<select value={environment} onChange={(e) => setEnvironment(e.target.value)}>{["DEV","UAT","STAGING","PROD"].map((x) => <option key={x}>{x}</option>)}</select></label><label>Capability<input name="capability" placeholder="plan_trip"/></label><label>Topic<input name="topic" placeholder="trip_planning"/></label><label>Text<input name="text" placeholder="Search routing metadata"/></label><label className="checkbox"><input type="checkbox" name="active" defaultChecked/> Active only</label><button>Search</button></form></section>
+    {entries.isLoading ? <Loading/> : entries.error ? <ErrorNotice error={entries.error}/> : !entries.data?.length ? <Empty>No matching {environment} capability entries.</Empty> : <div className="registry-grid">{entries.data.map((entry) => <article className="card" key={entry.entry_id || entry.id}><div className="row spread"><Badge tone="good">{entry.environment}</Badge><Badge>{entry.status}</Badge></div><h3><code>{entry.capability_key}</code></h3><p>Agent <code>{entry.provider_id}</code> · version {entry.provider_version}</p><dl><dt>Input</dt><dd>{entry.input_schema_ref}</dd><dt>Output</dt><dd>{entry.output_schema_ref}</dd><dt>Topics</dt><dd>{((entry.routing.topics as string[]) || []).join(", ") || "—"}</dd></dl><PermissionAction permissions={permissions.data?.permissions ?? []} requires="registry.update"><div className="actions"><button className="ghost" onClick={() => retire.mutate({ id: (entry.entry_id || entry.id)!, status: "UNPUBLISHED" })}>Unpublish</button><button className="ghost danger-text" onClick={() => retire.mutate({ id: (entry.entry_id || entry.id)!, status: "DEPRECATED" })}>Deprecate</button></div></PermissionAction></article>)}</div>}
+  </div>;
+}

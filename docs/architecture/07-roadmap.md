@@ -6,8 +6,8 @@
 001  Studio backend bootstrap                     DONE
 002  Scoped RBAC + approval foundations           DONE
 003  Agent Manifest + Capability Registry         DONE
-003.5 Studio Developer Console + Dev Auth         NEXT
-004  Evaluation Platform                          PLANNED
+003.5 Studio Developer Console + Dev Auth         DONE
+004  Evaluation Platform                          NEXT
 005  Promotion Policies + Hidden Certification    PLANNED
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED

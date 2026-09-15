@@ -1,0 +1,45 @@
+import type { Agent, AuditEvent, Manifest, ManifestRecord, PermissionSet, Promotion, RegistryEntry, Review, RoleAssignment, Version } from "./types";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
+}
+
+export class StudioApi {
+  constructor(private baseUrl: string, private token: () => string | null) {}
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const token = this.token();
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...init,
+      headers: { ...(init.body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { detail?: string };
+      throw new ApiError(response.status, body.detail || `Studio API request failed (${response.status})`);
+    }
+    return response.status === 204 ? undefined as T : response.json() as Promise<T>;
+  }
+
+  platformPermissions = () => this.request<PermissionSet>("/permissions/me");
+  agents = () => this.request<Agent[]>("/agents");
+  agent = (id: string) => this.request<Agent>(`/agents/${id}`);
+  createAgent = (body: Pick<Agent, "name" | "description">) => this.request<Agent>("/agents", { method: "POST", body: JSON.stringify(body) });
+  archiveAgent = (id: string) => this.request<void>(`/agents/${id}`, { method: "DELETE" });
+  versions = (agentId: string) => this.request<Version[]>(`/agents/${agentId}/versions`);
+  version = (id: string) => this.request<Version>(`/versions/${id}`);
+  createVersion = (agentId: string, document: Manifest) => this.request<Version>(`/agents/${agentId}/versions`, { method: "POST", body: JSON.stringify({ manifest_schema_version: 1, manifest: document }) });
+  manifest = (id: string) => this.request<ManifestRecord>(`/versions/${id}/manifest`);
+  updateManifest = (id: string, document: Manifest) => this.request<Version>(`/versions/${id}/manifest`, { method: "PATCH", body: JSON.stringify({ manifest_schema_version: 1, manifest: document }) });
+  permissions = (agentId: string) => this.request<PermissionSet>(`/agents/${agentId}/permissions/me`);
+  roles = (agentId: string) => this.request<RoleAssignment[]>(`/agents/${agentId}/roles`);
+  grantRole = (agentId: string, subject: string, role: string) => this.request<RoleAssignment>(`/agents/${agentId}/roles`, { method: "POST", body: JSON.stringify({ subject, role }) });
+  revokeRole = (agentId: string, assignmentId: string) => this.request<void>(`/agents/${agentId}/roles/${assignmentId}`, { method: "DELETE" });
+  promotions = (versionId: string) => this.request<Promotion[]>(`/versions/${versionId}/promotions`);
+  requestPromotion = (versionId: string, target: string) => this.request<Promotion>(`/versions/${versionId}/promotions`, { method: "POST", body: JSON.stringify({ target }) });
+  review = (id: string, stage: string, outcome: string, reason: string) => this.request<Review>(`/promotions/${id}/reviews`, { method: "POST", body: JSON.stringify({ stage, outcome, reason }) });
+  decide = (id: string, outcome: string, reason: string, override_reason?: string) => this.request<Promotion>(`/promotions/${id}/decision`, { method: "POST", body: JSON.stringify({ outcome, reason, ...(override_reason ? { override_reason } : {}) }) });
+  publish = (versionId: string, environment: string) => this.request<RegistryEntry[]>(`/versions/${versionId}/registry/${environment}`, { method: "POST" });
+  registry = (params: URLSearchParams) => this.request<RegistryEntry[]>(`/registry/capabilities?${params}`);
+  retire = (id: string, status: "UNPUBLISHED" | "DEPRECATED") => this.request<RegistryEntry>(`/registry/entries/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
+  audit = (params = new URLSearchParams()) => this.request<AuditEvent[]>(`/audit-events${params.size ? `?${params}` : ""}`);
+}

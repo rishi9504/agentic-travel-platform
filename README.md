@@ -54,12 +54,15 @@ docker compose up --build -d
 docker compose ps
 Invoke-RestMethod http://localhost:8000/health
 docker compose exec -T studio_api python -m services.studio_api.seed --subject reviewer
+docker compose exec -T studio_api python -m services.studio_api.seed_demo --admin-subject reviewer
 ```
 
 The API applies Alembic migrations before starting. Run the seed command only once:
 it records the first Super Admin grant and refuses repeats. Open
 http://localhost:8000/docs for endpoint schemas. PostgreSQL data survives container
-restarts in `studio_data`. Stop with `docker compose down` to preserve the data volume.
+restarts in `studio_data`. The demo-role seed is safe to repeat: it creates only
+missing grants through the normal policy and audit layer, and refuses to run until
+the first administrator exists. Stop with `docker compose down` to preserve the data volume.
 When upgrading an existing bootstrap installation, first stop the old API with
 `docker compose stop studio_api`, then run the commands above. Existing agent owners
 are migrated to scoped assignments; legacy token roles are not imported.
@@ -71,15 +74,44 @@ python -m venv .venv
 .venv/Scripts/python.exe -m pip install -e ".[dev]"
 docker compose up -d postgres
 $env:DATABASE_URL = 'postgresql+psycopg://studio:studio@127.0.0.1:5432/studio?connect_timeout=5'
-$env:STUDIO_API_TOKENS = '{"local-owner-token":{"name":"builder"},"local-admin-token":{"name":"reviewer"}}'
+$env:STUDIO_API_TOKENS = '{"local-admin-token":{"name":"reviewer"},"local-owner-token":{"name":"builder"},"local-evaluator-token":{"name":"evaluator"},"local-auditor-token":{"name":"auditor"},"local-user-token":{"name":"consumer"}}'
+$env:STUDIO_CORS_ORIGINS = '["http://localhost:5173","http://127.0.0.1:5173"]'
 .venv/Scripts/python.exe -m alembic upgrade head
 .venv/Scripts/python.exe -m services.studio_api.seed --subject reviewer
+.venv/Scripts/python.exe -m services.studio_api.seed_demo --admin-subject reviewer
 .venv/Scripts/python.exe -m uvicorn services.studio_api.main:app --reload
 ```
 
 Skip the seed command if this database already has an administrator. These tokens
 and database credentials are local demo values. Tokens identify users only;
 persisted assignments govern access. See [RBAC](docs/architecture/05-rbac.md).
+
+Start Studio Web in another terminal:
+
+```powershell
+Set-Location apps/studio_web
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open http://localhost:5173 and select **Super Admin / reviewer**, **Agent Owner /
+builder**, **Evaluator / evaluator**, **Auditor / auditor**, or **Runtime User /
+consumer**. The selector loads only in Vite development when
+`VITE_ENABLE_DEV_AUTH=true`. Production builds contain neither the chooser nor its
+local token values. The selected identity remains in session storage until you use
+**Switch**; HTTP 401/403 responses stay visible and never change it.
+
+For Swagger, open http://localhost:8000/docs, select **Authorize**, enter the token
+alone (for example `local-admin-token`), and select **Authorize** again. Swagger adds
+the `Bearer` prefix. Tokens identify users only; persisted assignments authorize them.
+
+| Local token | Identity | Assignment after bootstrap |
+|---|---|---|
+| `local-admin-token` | `reviewer` | platform `SUPER_ADMIN` from the one-shot seed |
+| `local-owner-token` | `builder` | platform `AGENT_OWNER` |
+| `local-evaluator-token` | `evaluator` | platform `EVALUATOR` |
+| `local-auditor-token` | `auditor` | platform `AUDITOR` |
+| `local-user-token` | `consumer` | platform `AUTHENTICATED_USER` |
 
 ## Exercise the Studio API
 
@@ -88,7 +120,6 @@ In another PowerShell terminal:
 ```powershell
 $owner = @{Authorization = 'Bearer local-owner-token'}
 $admin = @{Authorization = 'Bearer local-admin-token'}
-Invoke-RestMethod http://localhost:8000/role-assignments -Method Post -Headers $admin -ContentType 'application/json' -Body '{"subject":"builder","role":"AGENT_OWNER"}'
 $agent = Invoke-RestMethod http://localhost:8000/agents -Method Post -Headers $owner -ContentType 'application/json' -Body '{"name":"Trip Planner","description":"Plans trips"}'
 $manifest = @{
   manifest_schema_version = 1
@@ -118,7 +149,7 @@ Invoke-RestMethod 'http://localhost:8000/registry/capabilities?environment=DEV&t
 
 Agent CRUD uses `/agents` and `/agents/{id}`; version creation/listing uses `/agents/{id}/versions`, and version read/update/delete uses `/versions/{id}`. New versions should send a validated manifest as above. Existing opaque `configuration` payloads remain readable legacy versions but cannot be published. Submitted versions are immutable. Promotion workflow state remains separate from AgentVersion lifecycle state. The DEV publication example succeeds after the shown DEV_READY approval; UAT, STAGING and PROD require exact matching lifecycle states.
 
-The platform AGENT_OWNER grant above enables creating agents; it does not give
+The demo bootstrap's platform AGENT_OWNER grant enables creating agents; it does not give
 access to other users' agents. Repeating an existing grant returns 409.
 Creating an agent grants scoped ownership automatically. To delegate a builder:
 
@@ -165,10 +196,11 @@ docker compose config --quiet
 
 GitHub Actions is configured in `.github/workflows/ci.yml` and runs on pushes and pull requests targeting `main`.
 
-CI intentionally has two jobs:
+CI intentionally has three jobs:
 
-1. **Fast tests (SQLite)** — installs the project, runs the complete fast test suite, and validates `compose.yaml`.
-2. **PostgreSQL integration and migrations** — starts PostgreSQL 17, applies Alembic migrations, checks migration drift, and runs the test suite with `TEST_DATABASE_URL` so PostgreSQL locking/concurrency tests execute.
+1. **Studio Web build and tests** — installs the committed npm lockfile, typechecks and builds the production bundle, and runs Vitest.
+2. **Fast tests (SQLite)** — installs the project, runs the complete fast test suite, and validates `compose.yaml`.
+3. **PostgreSQL integration and migrations** — starts PostgreSQL 17, applies Alembic migrations, checks migration drift, and runs the test suite with `TEST_DATABASE_URL` so PostgreSQL locking/concurrency tests execute.
 
 This matters because SQLite is useful for fast feedback but does not validate PostgreSQL row-locking semantics used by the promotion workflow.
 
@@ -182,12 +214,12 @@ The current task sequence is:
 001    Studio bootstrap                         DONE
 002    Studio RBAC + approval foundations       DONE
 003    Agent Manifest + Capability Registry     DONE
-003.5  Studio Developer Console + Dev Auth      NEXT
-004    Evaluation Platform                      planned
+003.5  Studio Developer Console + Dev Auth      DONE
+004    Evaluation Platform                      NEXT
 005    Promotion policies + hidden certification planned
 006    Super Agent runtime                      planned
 007    First travel vertical / Maps MCP         planned
 ```
 
-Run `codex/003.5-studio-ui-dev-auth.md` next. See `codex/README.md` for the canonical task index.
+Review the Task 004 prompt next. See `codex/README.md` for the canonical task index.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.

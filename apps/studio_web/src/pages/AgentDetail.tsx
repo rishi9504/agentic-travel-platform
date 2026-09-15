@@ -1,0 +1,24 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useApi } from "../api/ApiContext";
+import { Badge, Empty, ErrorNotice, Loading, PermissionAction } from "../components/Status";
+
+export function AgentDetail() {
+  const { agentId = "" } = useParams(), api = useApi(), cache = useQueryClient(), navigate = useNavigate(), [rolesError, setRolesError] = useState<unknown>();
+  const [agent, versions, permissions, roles] = useQueries({ queries: [
+    { queryKey: ["agent", agentId], queryFn: () => api.agent(agentId) }, { queryKey: ["versions", agentId], queryFn: () => api.versions(agentId) },
+    { queryKey: ["permissions", agentId], queryFn: () => api.permissions(agentId) }, { queryKey: ["roles", agentId], queryFn: () => api.roles(agentId), retry: false },
+  ] });
+  const grant = useMutation({ mutationFn: ({ subject, role }: { subject: string; role: string }) => api.grantRole(agentId, subject, role), onSuccess: () => cache.invalidateQueries({ queryKey: ["roles", agentId] }), onError: setRolesError });
+  const revoke = useMutation({ mutationFn: (id: string) => api.revokeRole(agentId, id), onSuccess: () => cache.invalidateQueries({ queryKey: ["roles", agentId] }), onError: setRolesError });
+  const archive = useMutation({ mutationFn: () => api.archiveAgent(agentId), onSuccess: () => cache.invalidateQueries({ queryKey: ["agent", agentId] }) });
+  if (agent.isLoading) return <Loading/>; if (agent.error) return <ErrorNotice error={agent.error}/>; const item = agent.data!; const perms = permissions.data?.permissions ?? [];
+  function grantRole(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const data = new FormData(event.currentTarget); grant.mutate({ subject: String(data.get("subject")), role: String(data.get("role")) }); }
+  return <div className="stack"><section className="card hero-card"><div><p className="eyebrow">Agent · {item.id}</p><h2>{item.name}</h2><p>{item.description || "No description"}</p><div className="row"><Badge tone={item.archived ? "warn" : "good"}>{item.archived ? "Archived" : "Active"}</Badge><span className="muted">Owner: {item.owner}</span></div></div><div className="actions"><PermissionAction permissions={perms} requires="version.create"><button onClick={() => navigate(`/agents/${agentId}/versions/new`)}>Create manifest version</button></PermissionAction><PermissionAction permissions={perms} requires="agent.delete">{!item.archived && <button className="danger" onClick={() => archive.mutate()}>Archive</button>}</PermissionAction></div></section>
+    <section className="card"><h3>Your effective access</h3>{permissions.isLoading ? <Loading/> : permissions.error ? <ErrorNotice error={permissions.error}/> : <><div className="tags">{permissions.data?.roles.map((r) => <Badge key={r}>{r}</Badge>)}</div><p className="permission-line">{perms.join(" · ")}</p></>}</section>
+    <section className="card"><div className="section-head"><h3>Versions</h3><span>{versions.data?.length ?? 0} total</span></div>{versions.isLoading ? <Loading/> : versions.error ? <ErrorNotice error={versions.error}/> : !versions.data?.length ? <Empty>No versions yet.</Empty> : <div className="table"><div className="tr head"><span>Version</span><span>Format</span><span>State</span><span>Mutability</span></div>{versions.data.map((v) => <Link className="tr" to={`/versions/${v.id}`} key={v.id}><strong>v{v.number}</strong><span>{v.content_format === "AGENT_MANIFEST" ? `Manifest v${v.manifest_schema_version}` : "Legacy"}</span><Badge tone="good">{v.state}</Badge><Badge tone={v.frozen ? "warn" : "good"}>{v.frozen ? "Frozen" : "Mutable"}</Badge></Link>)}</div>}</section>
+    <section className="card"><div className="section-head"><h3>Agent role assignments</h3><span>Backend-enforced</span></div>{roles.error ? <ErrorNotice error={roles.error}/> : <>{roles.data?.length ? <div className="role-list">{roles.data.map((role) => <div key={role.id}><span><strong>{role.subject}</strong><small>{role.role}</small></span><PermissionAction permissions={perms} requires={role.role === "BUILDER" ? "rbac.builders.manage" : "rbac.manage"}><button className="ghost danger-text" onClick={() => revoke.mutate(role.id)}>Revoke</button></PermissionAction></div>)}</div> : <Empty>No scoped role assignments are visible.</Empty>}
+      {(perms.includes("rbac.manage") || perms.includes("rbac.builders.manage")) && <form className="inline-form" onSubmit={grantRole}><input name="subject" placeholder="Identity" required/><select name="role" defaultValue="BUILDER"><option>BUILDER</option>{perms.includes("rbac.manage") && <><option>AGENT_OWNER</option><option>EVALUATOR</option><option>AUDITOR</option></>}</select><button>Grant role</button></form>}{rolesError && <ErrorNotice error={rolesError}/>}</>}</section>
+  </div>;
+}

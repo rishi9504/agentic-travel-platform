@@ -3,8 +3,10 @@ import os
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Security
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -77,7 +79,7 @@ def serialize(obj):
     return {key: value.replace(tzinfo=timezone.utc) if isinstance(value, datetime) and value.tzinfo is None else value for key, value in values.items()}
 
 
-def create_app(factory=None, tokens=None, capability_search=None):
+def create_app(factory=None, tokens=None, capability_search=None, cors_origins=None):
     app = FastAPI(title="Studio API", version="0.3.0")
     factory = factory or session_factory()
     capability_search = capability_search or registry.SqlCapabilitySearch()
@@ -91,10 +93,26 @@ def create_app(factory=None, tokens=None, capability_search=None):
     ):
         raise ValueError('STUDIO_API_TOKENS must map tokens to {"name": "identity"} only; roles belong in the database')
 
-    def principal(authorization: Annotated[str | None, Header()] = None):
-        identity = identities.get(authorization.removeprefix("Bearer ")) if authorization and authorization.startswith("Bearer ") else None
+    configured_origins = cors_origins
+    if configured_origins is None:
+        configured_origins = json.loads(os.environ.get("STUDIO_CORS_ORIGINS", "[]"))
+    if not isinstance(configured_origins, list) or any(not isinstance(origin, str) for origin in configured_origins):
+        raise ValueError("STUDIO_CORS_ORIGINS must be a JSON array of origins")
+    if configured_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=configured_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+    bearer = HTTPBearer(auto_error=False, description="Local development or configured API bearer token")
+
+    def principal(credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)] = None):
+        identity = identities.get(credentials.credentials) if credentials and credentials.scheme.lower() == "bearer" else None
         if not identity:
-            raise HTTPException(401, "Valid bearer token required")
+            raise HTTPException(401, "Valid bearer token required", headers={"WWW-Authenticate": "Bearer"})
         return domain.Principal(**identity)
 
     def session():
@@ -236,9 +254,10 @@ def create_app(factory=None, tokens=None, capability_search=None):
         return serialize(domain.decide(db, id, body.outcome, body.reason, actor, body.override_reason))
 
     @app.get("/audit-events")
-    def events(entity_id: str | None = None, agent_id: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
+    def events(entity_id: str | None = None, agent_id: str | None = None, newest_first: bool = False, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
         ids = auth.readable_agent_ids(db, actor, "audit.read")
-        query = select(AuditEvent).order_by(AuditEvent.created_at, AuditEvent.id)
+        order = (AuditEvent.created_at.desc(), AuditEvent.id.desc()) if newest_first else (AuditEvent.created_at, AuditEvent.id)
+        query = select(AuditEvent).order_by(*order)
         if agent_id:
             read_agent(db, actor, agent_id, "audit.read")
             query = query.where(AuditEvent.scope_type == "agent", AuditEvent.scope_id == agent_id)
@@ -265,6 +284,10 @@ def create_app(factory=None, tokens=None, capability_search=None):
     def effective_permissions(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
         read_agent(db, actor, id)
         return {"subject": actor.name, "agent_id": id, "roles": sorted(auth.roles(db, actor, id)), "permissions": sorted(auth.permissions(db, actor, id))}
+
+    @app.get("/permissions/me")
+    def platform_permissions(db=Depends(session, scope="function"), actor=Depends(principal)):
+        return {"subject": actor.name, "roles": sorted(auth.roles(db, actor)), "permissions": sorted(auth.permissions(db, actor))}
 
     @app.get("/role-assignments")
     def platform_roles(db=Depends(session, scope="function"), actor=Depends(principal)):
