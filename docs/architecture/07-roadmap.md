@@ -8,7 +8,8 @@
 003  Agent Manifest + Capability Registry         DONE
 003.5 Studio Developer Console + Dev Auth         DONE
 004  Evaluation Platform                          DONE
-005  Promotion Policies + Hidden Certification    NEXT
+004.1 Evaluation Correctness + Scale Hardening    NEXT
+005  Promotion Policies + Hidden Certification    PLANNED
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
@@ -58,6 +59,18 @@ quality evidence and provenance-bearing QualityObservations.
 The [Task 004 prompt](../../codex/004-evaluation-platform.md) and its
 [companion design note](../design/004-evaluation-platform.md) now describe the
 implemented evidence platform, operational behavior and known limitations.
+
+## Task 004.1 — Evaluation Correctness and Scale Hardening
+
+Task 004.1 makes accepted evaluation work independent of browser/session lifetime,
+closes the Task 004 concurrency and authorization findings, adds renewable leases and
+reconciliation, materializes large datasets in resumable batches, rotates short-lived
+service credentials, and introduces fair provider-neutral RPM/TPM/concurrency
+admission control. It deliberately precedes Task 005 so promotion policy never relies
+on evidence with ambiguous terminalization or execution authority.
+
+See the [Task 004.1 prompt](../../codex/004.1-evaluation-correctness-and-scale-hardening.md)
+and [companion design note](../design/004.1-evaluation-correctness-and-scale-hardening.md).
 
 ## Prompt and design-note convention
 
