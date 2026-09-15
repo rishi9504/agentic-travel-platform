@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -138,3 +138,192 @@ class CapabilityRegistryEntry(Record, Base):
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     superseded_by_id: Mapped[str | None] = mapped_column(ForeignKey("capability_registry_entries.id"), nullable=True)
+
+
+class EvaluationDataset(Record, Base):
+    __tablename__ = "evaluation_datasets"
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    description: Mapped[str] = mapped_column(String, default="")
+    purpose: Mapped[str] = mapped_column(String(30))
+    visibility: Mapped[str] = mapped_column(String(20))
+    created_by: Mapped[str] = mapped_column(String(200))
+
+
+class DatasetVersion(Record, Base):
+    __tablename__ = "dataset_versions"
+    __table_args__ = (UniqueConstraint("dataset_id", "number"),)
+    dataset_id: Mapped[str] = mapped_column(ForeignKey("evaluation_datasets.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="DRAFT")
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    case_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[str] = mapped_column(String(200))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EvaluationCase(Record, Base):
+    __tablename__ = "evaluation_cases"
+    __table_args__ = (UniqueConstraint("dataset_version_id", "ordinal"), UniqueConstraint("dataset_version_id", "case_key"))
+    dataset_version_id: Mapped[str] = mapped_column(ForeignKey("dataset_versions.id"), index=True)
+    case_key: Mapped[str] = mapped_column(String(200))
+    ordinal: Mapped[int] = mapped_column(Integer)
+    input: Mapped[dict] = mapped_column(JSON)
+    reference: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    case_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class EvaluatorDefinition(Record, Base):
+    __tablename__ = "evaluator_definitions"
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    description: Mapped[str] = mapped_column(String, default="")
+    created_by: Mapped[str] = mapped_column(String(200))
+
+
+class EvaluatorVersion(Record, Base):
+    __tablename__ = "evaluator_versions"
+    __table_args__ = (UniqueConstraint("evaluator_id", "number"),)
+    evaluator_id: Mapped[str] = mapped_column(ForeignKey("evaluator_definitions.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    metric_key: Mapped[str] = mapped_column(String(100))
+    family: Mapped[str] = mapped_column(String(40))
+    configuration: Mapped[dict] = mapped_column(JSON)
+    requires_reference: Mapped[bool] = mapped_column(Boolean, default=False)
+    visibility: Mapped[str] = mapped_column(String(20))
+    severity: Mapped[str] = mapped_column(String(20))
+    adapter_key: Mapped[str] = mapped_column(String(100))
+    content_hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(200))
+
+
+class EvaluationSuite(Record, Base):
+    __tablename__ = "evaluation_suites"
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    description: Mapped[str] = mapped_column(String, default="")
+    created_by: Mapped[str] = mapped_column(String(200))
+
+
+class EvaluationSuiteVersion(Record, Base):
+    __tablename__ = "evaluation_suite_versions"
+    __table_args__ = (UniqueConstraint("suite_id", "number"),)
+    suite_id: Mapped[str] = mapped_column(ForeignKey("evaluation_suites.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    aggregation: Mapped[dict] = mapped_column(JSON)
+    visibility: Mapped[str] = mapped_column(String(20))
+    content_hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(200))
+
+
+class SuiteEvaluator(Record, Base):
+    __tablename__ = "suite_evaluators"
+    __table_args__ = (UniqueConstraint("suite_version_id", "ordinal"), UniqueConstraint("suite_version_id", "evaluator_version_id"))
+    suite_version_id: Mapped[str] = mapped_column(ForeignKey("evaluation_suite_versions.id"), index=True)
+    evaluator_version_id: Mapped[str] = mapped_column(ForeignKey("evaluator_versions.id"))
+    ordinal: Mapped[int] = mapped_column(Integer)
+
+
+class EvaluationRun(Record, Base):
+    __tablename__ = "evaluation_runs"
+    __table_args__ = (UniqueConstraint("submitted_by", "idempotency_key", name="uq_evaluation_submission"),)
+    target_type: Mapped[str] = mapped_column(String(30))
+    target_version_id: Mapped[str] = mapped_column(ForeignKey("agent_versions.id"), index=True)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), index=True)
+    dataset_version_id: Mapped[str] = mapped_column(ForeignKey("dataset_versions.id"))
+    suite_version_id: Mapped[str] = mapped_column(ForeignKey("evaluation_suite_versions.id"))
+    baseline_run_id: Mapped[str | None] = mapped_column(ForeignKey("evaluation_runs.id"), nullable=True)
+    state: Mapped[str] = mapped_column(String(20), default="QUEUED", index=True)
+    execution_policy: Mapped[dict] = mapped_column(JSON)
+    invocation_adapter_key: Mapped[str] = mapped_column(String(100))
+    invocation_configuration: Mapped[dict] = mapped_column(JSON)
+    snapshot_hash: Mapped[str] = mapped_column(String(64))
+    submitted_by: Mapped[str] = mapped_column(String(200))
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+    classification: Mapped[str] = mapped_column(String(20))
+    total_cases: Mapped[int] = mapped_column(Integer)
+    completed_cases: Mapped[int] = mapped_column(Integer, default=0)
+    failed_cases: Mapped[int] = mapped_column(Integer, default=0)
+    cancellation_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CaseExecution(Record, Base):
+    __tablename__ = "case_executions"
+    __table_args__ = (UniqueConstraint("run_id", "case_id"),)
+    run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("evaluation_cases.id"))
+    ordinal: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(30), default="PENDING", index=True)
+    lease_owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fencing_token: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0)
+    execution_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ExecutionAttempt(Record, Base):
+    __tablename__ = "execution_attempts"
+    __table_args__ = (UniqueConstraint("case_execution_id", "number"),)
+    case_execution_id: Mapped[str] = mapped_column(ForeignKey("case_executions.id"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    phase: Mapped[str] = mapped_column(String(20))
+    state: Mapped[str] = mapped_column(String(20))
+    worker_id: Mapped[str] = mapped_column(String(200))
+    fencing_token: Mapped[str] = mapped_column(String(36))
+    failure_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    retryable: Mapped[bool] = mapped_column(Boolean, default=False)
+    error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EvaluationResult(Record, Base):
+    __tablename__ = "evaluation_results"
+    __table_args__ = (UniqueConstraint("case_execution_id", "evaluator_version_id"),)
+    case_execution_id: Mapped[str] = mapped_column(ForeignKey("case_executions.id"), index=True)
+    evaluator_version_id: Mapped[str] = mapped_column(ForeignKey("evaluator_versions.id"))
+    metric_key: Mapped[str] = mapped_column(String(100))
+    score: Mapped[float] = mapped_column(Float)
+    passed: Mapped[bool] = mapped_column(Boolean)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    visibility: Mapped[str] = mapped_column(String(20))
+    provenance: Mapped[dict] = mapped_column(JSON)
+
+
+class RunMetric(Record, Base):
+    __tablename__ = "run_metrics"
+    __table_args__ = (UniqueConstraint("run_id", "metric_key"),)
+    run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
+    metric_key: Mapped[str] = mapped_column(String(100))
+    value: Mapped[float] = mapped_column(Float)
+    sample_count: Mapped[int] = mapped_column(Integer)
+    aggregation: Mapped[str] = mapped_column(String(30))
+    unit: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    provenance: Mapped[dict] = mapped_column(JSON)
+
+
+class EvaluationArtifact(Record, Base):
+    __tablename__ = "evaluation_artifacts"
+    run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
+    case_execution_id: Mapped[str | None] = mapped_column(ForeignKey("case_executions.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    store_key: Mapped[str] = mapped_column(String(300), unique=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    media_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    visibility: Mapped[str] = mapped_column(String(20))
+
+
+class QualityObservation(Record, Base):
+    __tablename__ = "quality_observations"
+    __table_args__ = (UniqueConstraint("run_id", "metric_key"),)
+    run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
+    target_version_id: Mapped[str] = mapped_column(ForeignKey("agent_versions.id"), index=True)
+    dataset_version_id: Mapped[str] = mapped_column(ForeignKey("dataset_versions.id"))
+    suite_version_id: Mapped[str] = mapped_column(ForeignKey("evaluation_suite_versions.id"))
+    metric_key: Mapped[str] = mapped_column(String(100))
+    value: Mapped[float] = mapped_column(Float)
+    sample_count: Mapped[int] = mapped_column(Integer)
+    context: Mapped[str] = mapped_column(String(30), default="OFFLINE")
+    provenance: Mapped[dict] = mapped_column(JSON)

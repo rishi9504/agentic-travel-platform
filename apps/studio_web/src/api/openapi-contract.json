@@ -1,0 +1,24 @@
+{
+  "migrationPath": "Replace handwritten evaluation interfaces with generated types when a stable OpenAPI generator is adopted.",
+  "paths": {
+    "/evaluation-datasets": ["get", "post"],
+    "/evaluation-datasets/{id}": ["get"],
+    "/evaluation-datasets/{id}/versions": ["post"],
+    "/dataset-versions": ["get"],
+    "/dataset-versions/{id}/cases": ["get", "post"],
+    "/dataset-versions/{id}/publish": ["post"],
+    "/evaluators": ["get", "post"],
+    "/evaluators/{id}/versions": ["post"],
+    "/evaluator-versions": ["get"],
+    "/evaluator-versions/{id}": ["get"],
+    "/evaluation-suites": ["get", "post"],
+    "/evaluation-suites/{id}/versions": ["post"],
+    "/evaluation-suite-versions": ["get"],
+    "/evaluation-suite-versions/{id}": ["get"],
+    "/evaluation-runs": ["post"],
+    "/versions/{id}/evaluation-runs": ["get"],
+    "/evaluation-runs/{id}": ["get"],
+    "/evaluation-runs/{id}/cases": ["get"],
+    "/evaluation-runs/{id}/cancel": ["post"]
+  }
+}

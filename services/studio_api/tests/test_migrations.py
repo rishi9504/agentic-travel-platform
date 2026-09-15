@@ -17,6 +17,11 @@ def test_migration_round_trip_and_model_consistency(factory):
             "role_assignments", "authorization_bootstrap", "promotion_reviews",
             "capability_registry_entries",
             "agent_manifests",
+            "evaluation_datasets", "dataset_versions", "evaluation_cases",
+            "evaluator_definitions", "evaluator_versions", "evaluation_suites",
+            "evaluation_suite_versions", "suite_evaluators", "evaluation_runs",
+            "case_executions", "execution_attempts", "evaluation_results",
+            "run_metrics", "evaluation_artifacts", "quality_observations",
         }
         command.check(config)
 

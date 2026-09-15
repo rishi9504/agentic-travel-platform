@@ -8,6 +8,8 @@ import { loadDevIdentities } from "../auth/devAuth";
 import { Login } from "../components/Login";
 import { ManifestView } from "../components/ManifestView";
 import { ErrorNotice, PermissionAction } from "../components/Status";
+import { CertificationSummary } from "../components/EvaluationPanel";
+import type { EvaluationRun } from "../api/types";
 
 const identities = [{ label: "Super Admin", subject: "reviewer", token: "local-admin-token" }, { label: "Runtime User", subject: "consumer", token: "local-user-token" }];
 
@@ -54,4 +56,12 @@ it("renders validated manifest fields and frozen state", () => {
 it.each([[401, "Authentication required"], [403, "Permission denied"]])("shows %i access errors clearly", (status, heading) => {
   render(<ErrorNotice error={new ApiError(status, "Backend detail")}/>);
   expect(screen.getByRole("alert")).toHaveTextContent(heading); expect(screen.getByRole("alert")).toHaveTextContent("Backend detail");
+});
+
+it("renders only the restricted certification summary when hidden detail is absent", () => {
+  const run: EvaluationRun = { id: "hidden-run", target_type: "AGENT_VERSION", target_version_id: "v1", agent_id: "a1", state: "COMPLETED", classification: "HIDDEN", submitted_by: "evaluator", created_at: "2026-01-01", metrics: [], certification_summary: "RESTRICTED" };
+  render(<CertificationSummary run={run}/>);
+  expect(screen.getByText(/Certification details are restricted/)).toBeVisible();
+  expect(screen.queryByText(/dataset_version/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/reference/)).not.toBeInTheDocument();
 });

@@ -116,3 +116,30 @@ def test_concurrent_registry_publication_keeps_one_active(factory, client, versi
         assert len(entries) == 2
         assert sum(entry.status == "ACTIVE" for entry in entries) == 1
         assert sum(entry.status == "SUPERSEDED" for entry in entries) == 1
+
+
+def test_evaluation_skip_locked_claims_and_single_finalize(factory, client, version):
+    if factory.kw["bind"].dialect.name != "postgresql":
+        pytest.skip("Requires TEST_DATABASE_URL pointing to PostgreSQL")
+    from services.studio_api.evaluation_adapters import ExecutionResult, evaluator_adapter
+    from services.studio_api.evaluation_worker import DatabaseJobDispatcher, EvaluationWorker
+    from .test_evaluation import assets, freeze, submit_run
+    _, dataset, _, suite = assets(client)
+    freeze(client, version)
+    run = submit_run(client, version["id"], dataset, suite).json()
+    barrier = Barrier(2)
+    def claim(worker_id):
+        barrier.wait(timeout=10)
+        return DatabaseJobDispatcher(factory).claim(worker_id)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claims = list(pool.map(claim, ["worker-a", "worker-b"]))
+    assert all(claims) and claims[0].case_execution_id != claims[1].case_execution_id
+    work = claims[0]; execution = ExecutionResult(output=work.case_input["fixture_output"])
+    outcomes = [(item, evaluator_adapter(item["adapter_key"]).evaluate(execution, work.reference, item["configuration"])) for item in work.evaluators]
+    finish_barrier = Barrier(2); worker = EvaluationWorker(factory)
+    def finalize(_):
+        finish_barrier.wait(timeout=10)
+        return worker._finalize_success(work, execution, outcomes)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(finalize, range(2)))
+    assert sorted(results) == [False, True]

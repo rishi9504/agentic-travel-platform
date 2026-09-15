@@ -367,3 +367,108 @@ After Codex finishes, revise this document to describe the implementation rather
 - evaluation cannot change lifecycle or publication
 - local instructions demonstrate worker crash/recovery
 - deviations and their rationale are recorded
+
+## Implemented architecture
+
+Task 004 implements the proposal as a deterministic vertical slice. Migration
+`136a2045a547` adds logical datasets, evaluators and suites plus immutable versions;
+ordered cases and suite evaluators; runs, case executions and fenced attempts;
+case-level results, aggregate metrics, artifact references and QualityObservations.
+Dataset publication hashes the ordered canonical case payload. Evaluator and suite
+versions are content addressed when created. Run submission accepts only an exact
+frozen `AgentVersion` and snapshots the target, dataset, suite, adapter configuration,
+execution policy and hashes. Workers never resolve a mutable "latest" reference.
+
+The run state machine is `QUEUED -> RUNNING -> COMPLETED|PARTIAL|FAILED`, with
+`QUEUED|RUNNING -> CANCELLING -> CANCELLED`. Case execution is `PENDING -> CLAIMED
+-> RUNNING -> COMPLETED|TERMINAL_FAILURE`, with retryable failures passing through
+`RETRYABLE_FAILURE -> PENDING` and active work able to become `CANCELLED`. Domain
+transition functions reject terminal-state mutation. Target, evaluator and
+infrastructure failures have separate categories and retryability.
+
+`DatabaseJobDispatcher` is the local and PostgreSQL queue adapter. A claim selects
+eligible work in deterministic order and uses `FOR UPDATE SKIP LOCKED` on PostgreSQL.
+It enforces per-run concurrency, records a unique fencing token, owner and expiry,
+and commits before invoking a target or evaluator. Expired leases close the abandoned
+attempt as an infrastructure failure, add an audit event and issue a new fence.
+Checkpoint and finalization transactions compare the current owner and fence, so a
+stale or duplicate delivery cannot publish another logical result. Target output and
+each evaluator result are checkpointed; evaluator retry reuses target output and
+skips completed evaluators. Retry budgets are bounded separately. Cancellation marks
+pending cases immediately and rejects late results.
+
+The provider-neutral contracts are `TargetInvoker`, `EvaluatorAdapter`,
+`ArtifactStore` and `EvaluationJobDispatcher`. Trusted registries prevent arbitrary
+import-path execution. The fake AgentVersion invoker and exact output, JSON schema,
+trajectory and safety evaluators need no external API. `LocalArtifactStore` uses
+opaque keys and SHA-256 metadata; `EvaluationArtifact` provides the database-facing
+reference for a later object-store adapter. External calls occur outside transactions.
+
+Metrics use named keys with explicit sample counts and aggregation. The worker records
+evaluator means, average and p95 latency, token/model/tool-call sums, single-currency
+estimated cost and retry count. Partial runs exclude missing results and expose the
+denominator. QualityObservations are written only for fully completed runs and retain
+exact target, dataset, suite and run provenance. Baselines must use the same dataset
+and suite versions and be terminal; comparison calculates matching metric deltas.
+
+### Implemented authorization and response shaping
+
+| Surface | Agent owner/builder | Evaluator | Super admin |
+|---|---|---|---|
+| Visible assets, runs and case evidence | Read/run for an authorized agent | Read/manage | Full access |
+| Hidden asset identity/content/configuration | Filtered as absent | Manage/read | Full access |
+| Hidden run on owned agent | Restricted status-only summary | Submit/cancel/inspect | Full access |
+| Lifecycle or registry mutation from evaluation | None | None | None |
+
+Hidden rows are filtered in SQL before serialization. Dedicated response builders
+emit a restricted certification summary for owners/builders and do not load case
+inputs, references, evaluator configuration, artifact locations or hidden metrics
+into that response. Hidden resource lookup uses the ordinary not-found shape. Hidden
+run audit entries contain identifiers, classification and state, without case data.
+
+### Implemented API and Studio surface
+
+The REST API creates, versions and lists datasets, evaluators and suites; adds and
+publishes cases; submits with a caller-scoped `Idempotency-Key`; lists AgentVersion
+runs; returns run metrics, baseline deltas and paginated case evidence; and cancels
+active work. Submission returns `202`. A checked-in frontend contract verifies each
+consumed path and method against FastAPI OpenAPI in CI and records the migration path
+to generated response types.
+
+The Agent Version page adds dataset/suite/baseline selection, run submission,
+two-second polling, progress, metric/cost/latency cards, deltas, case evidence and
+cancellation. Controls appear only for frozen versions and authorized actions. Hidden
+runs use a separately tested restricted certification summary.
+
+### Operations, deviations and known limitations
+
+Run a local worker with:
+
+```powershell
+.venv/Scripts/python.exe -m services.studio_api.evaluation_worker --concurrency 4
+```
+
+Or start independently scalable workers and the sample assets with:
+
+```powershell
+docker compose --profile evaluation up --build -d --scale evaluation_worker=2 evaluation_worker
+docker compose exec -T studio_api python -m services.studio_api.seed_evaluation
+```
+
+Workers get process-unique IDs. Restarted workers reclaim expired leases; the default
+lease is 60 seconds. SQLite supports deterministic local tests, while production
+claim concurrency depends on PostgreSQL locks and is covered by PostgreSQL CI.
+
+The deterministic slice does not emit downloadable artifacts, so it does not add
+signed artifact URLs. The storage contract and metadata table retain that boundary
+for S3. The frontend drift guard checks consumed paths and methods; replacing the
+handwritten response types with generated OpenAPI types is the next migration.
+Provider limits currently use per-run concurrency and bounded retry; a distributed
+quota coordinator belongs with a future external dispatcher.
+
+Task 005 can consume immutable QualityObservations and hidden summaries without
+giving evaluation promotion authority. Task 006 can add another `TargetInvoker`
+while retaining trace provenance. Online evaluation can ingest separately classified
+observations without presenting them as controlled runs. Human annotation can become
+another evaluator family with annotator/calibration provenance; the current model
+does not assume that a model judge is ground truth.

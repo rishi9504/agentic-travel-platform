@@ -12,11 +12,11 @@ class Principal:
     name: str
 
 
-READ = {"agent.read", "evaluation.visible.read", "promotion.read", "registry.read"}
+READ = {"agent.read", "evaluation.visible.read", "evaluation.summary.read", "promotion.read", "registry.read"}
 ROLE_PERMISSIONS = {
-    "AGENT_OWNER": READ | {"agent.create", "agent.update", "agent.delete", "version.create", "version.update", "version.delete", "evaluation.visible.run", "promotion.request", "rbac.builders.manage", "rbac.read", "audit.read"},
-    "BUILDER": READ | {"version.create", "version.update", "version.delete"},
-    "EVALUATOR": READ | {"evaluation.certification.run", "evaluation.certification.read", "promotion.review"},
+    "AGENT_OWNER": READ | {"agent.create", "agent.update", "agent.delete", "version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read", "promotion.request", "rbac.builders.manage", "rbac.read", "audit.read"},
+    "BUILDER": READ | {"version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read"},
+    "EVALUATOR": READ | {"evaluation.assets.visible.manage", "evaluation.assets.hidden.manage", "evaluation.certification.run", "evaluation.certification.read", "evaluation.hidden.detail.read", "evaluation.run.cancel", "evaluation.run.recover", "promotion.review"},
     "AUTHENTICATED_USER": {"runtime.consume"},
     "AUDITOR": READ | {"audit.read", "rbac.read"},
 }
@@ -24,6 +24,9 @@ ALL_PERMISSIONS = set().union(*ROLE_PERMISSIONS.values()) | {
     "promotion.approve", "evaluation.hidden.run", "evaluation.hidden.read",
     "rbac.manage", "policy.override", "rollback.invoke",
     "registry.publish", "registry.update",
+    "evaluation.assets.visible.manage", "evaluation.assets.hidden.manage",
+    "evaluation.visible.detail.read", "evaluation.hidden.detail.read",
+    "evaluation.summary.read", "evaluation.run.cancel", "evaluation.run.recover",
 }
 ROLE_PERMISSIONS["SUPER_ADMIN"] = ALL_PERMISSIONS
 
@@ -39,6 +42,15 @@ def roles(db, actor, agent_id=None):
 def permissions(db, actor, agent_id=None):
     return set().union(*(assignment_permissions(a) for a in assignments(db, actor)
                          if a.scope_type == "platform" or (agent_id is not None and a.scope_id == agent_id)))
+
+
+def permissions_any_scope(db, actor):
+    return set().union(*(assignment_permissions(a) for a in assignments(db, actor)))
+
+
+def require_any_scope(db, actor, permission):
+    if permission not in permissions_any_scope(db, actor):
+        raise DomainError(f"Permission required: {permission}", 403)
 
 
 def assignment_permissions(assignment):

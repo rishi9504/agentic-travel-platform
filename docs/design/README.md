@@ -15,7 +15,7 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 
 | Task | Prompt | Companion design note | Status |
 |---|---|---|---|
-| 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Ready for review |
+| 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Implemented |
 
 ## Required sections for future design notes
 

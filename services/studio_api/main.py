@@ -15,6 +15,7 @@ from . import domain, authorization as auth
 from .database import session_factory
 from .models import Agent, AgentManifestRecord, AgentVersion, AuditEvent, CapabilityRegistryEntry, PromotionDecision, PromotionRequest, PromotionReview, RoleAssignment
 from . import registry
+from .evaluation_api import create_router as create_evaluation_router
 
 
 class Input(BaseModel):
@@ -80,7 +81,7 @@ def serialize(obj):
 
 
 def create_app(factory=None, tokens=None, capability_search=None, cors_origins=None):
-    app = FastAPI(title="Studio API", version="0.3.0")
+    app = FastAPI(title="Studio API", version="0.4.0")
     factory = factory or session_factory()
     capability_search = capability_search or registry.SqlCapabilitySearch()
     # Tokens map to server-configured identities; callers cannot choose a role.
@@ -352,6 +353,8 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
     @app.post("/registry/entries/{id}/status")
     def registry_status(id: str, body: RegistryStatusInput, db=Depends(session, scope="function"), actor=Depends(principal)):
         return serialize(registry.change_status(db, id, body.status, actor))
+
+    app.include_router(create_evaluation_router(session, principal))
 
     return app
 

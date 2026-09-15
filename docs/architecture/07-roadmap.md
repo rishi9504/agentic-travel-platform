@@ -7,8 +7,8 @@
 002  Scoped RBAC + approval foundations           DONE
 003  Agent Manifest + Capability Registry         DONE
 003.5 Studio Developer Console + Dev Auth         DONE
-004  Evaluation Platform                          NEXT
-005  Promotion Policies + Hidden Certification    PLANNED
+004  Evaluation Platform                          DONE
+005  Promotion Policies + Hidden Certification    NEXT
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
@@ -39,7 +39,7 @@ It explicitly does **not** implement the Evaluation Platform, production Single 
 
 ## Task 004 — Evaluation Platform
 
-Task 004 starts only after Task 003.5 is accepted. The Evaluation Platform integrates with:
+Task 004 is complete. The Evaluation Platform integrates with:
 
 - immutable AgentVersion identity
 - validated Agent Manifest
@@ -55,9 +55,9 @@ trace contract, asynchronous worker leases and fencing, case-level retry,
 provider-neutral adapters, baseline comparison, multidimensional cost/latency/
 quality evidence and provenance-bearing QualityObservations.
 
-Review the [Task 004 prompt](../../codex/004-evaluation-platform.md) together with
-its [companion design note](../design/004-evaluation-platform.md) before
-implementation.
+The [Task 004 prompt](../../codex/004-evaluation-platform.md) and its
+[companion design note](../design/004-evaluation-platform.md) now describe the
+implemented evidence platform, operational behavior and known limitations.
 
 ## Prompt and design-note convention
 

@@ -30,5 +30,14 @@ services:
       interval: 10s
       timeout: 3s
       retries: 10
+  evaluation_worker:
+    profiles: ["evaluation"]
+    build: .
+    command: ["python", "-m", "services.studio_api.evaluation_worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://studio:studio@postgres:5432/studio
+    depends_on:
+      postgres:
+        condition: service_healthy
 volumes:
   studio_data:

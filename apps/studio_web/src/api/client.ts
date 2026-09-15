@@ -1,4 +1,4 @@
-import type { Agent, AuditEvent, Manifest, ManifestRecord, PermissionSet, Promotion, RegistryEntry, Review, RoleAssignment, Version } from "./types";
+import type { Agent, AuditEvent, DatasetVersion, EvaluationCaseResult, EvaluationRun, Manifest, ManifestRecord, PermissionSet, Promotion, RegistryEntry, Review, RoleAssignment, SuiteVersion, Version } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
@@ -42,4 +42,11 @@ export class StudioApi {
   registry = (params: URLSearchParams) => this.request<RegistryEntry[]>(`/registry/capabilities?${params}`);
   retire = (id: string, status: "UNPUBLISHED" | "DEPRECATED") => this.request<RegistryEntry>(`/registry/entries/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
   audit = (params = new URLSearchParams()) => this.request<AuditEvent[]>(`/audit-events${params.size ? `?${params}` : ""}`);
+  datasetVersions = () => this.request<DatasetVersion[]>("/dataset-versions");
+  suiteVersions = () => this.request<SuiteVersion[]>("/evaluation-suite-versions");
+  evaluationRuns = (versionId: string) => this.request<EvaluationRun[]>(`/versions/${versionId}/evaluation-runs`);
+  evaluationRun = (id: string) => this.request<EvaluationRun>(`/evaluation-runs/${id}`);
+  evaluationCases = (id: string) => this.request<EvaluationCaseResult[]>(`/evaluation-runs/${id}/cases`);
+  submitEvaluation = (body: { target_version_id: string; dataset_version_id: string; suite_version_id: string; baseline_run_id?: string }, idempotencyKey: string) => this.request<EvaluationRun>("/evaluation-runs", { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
+  cancelEvaluation = (id: string) => this.request<EvaluationRun>(`/evaluation-runs/${id}/cancel`, { method: "POST" });
 }

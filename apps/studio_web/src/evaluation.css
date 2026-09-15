@@ -1,0 +1,14 @@
+.evaluation-form { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:.7rem; align-items:end; margin:1rem 0; padding:1rem; background:#081725; border:1px solid #213b54; border-radius:7px; }
+.run-list { display:grid; gap:.7rem; margin-top:1rem; }
+.run-list>article { padding:.9rem; background:#081725; border:1px solid #213b54; border-left:3px solid var(--blue); border-radius:6px; }
+.metrics-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:.5rem; margin-top:.8rem; }
+.metrics-row>div { padding:.6rem; background:#10253a; border-radius:5px; }
+.metrics-row span,.metrics-row strong { display:block; }
+.metrics-row span { color:var(--muted); font-size:.68rem; }
+.comparison,.case-results { display:grid; gap:.5rem; margin-top:.8rem; }
+.comparison span { font-family:monospace; font-size:.75rem; color:#b8cce0; }
+.case-results details { background:#0e2033; padding:.6rem; border-radius:5px; }
+.case-results summary { display:flex; align-items:center; gap:.6rem; cursor:pointer; }
+.case-results summary span { flex:1; }
+@media(max-width:900px){.evaluation-form{grid-template-columns:1fr 1fr}.evaluation-form button{align-self:end}}
+@media(max-width:560px){.evaluation-form{grid-template-columns:1fr}}

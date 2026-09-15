@@ -113,6 +113,35 @@ the `Bearer` prefix. Tokens identify users only; persisted assignments authorize
 | `local-auditor-token` | `auditor` | platform `AUDITOR` |
 | `local-user-token` | `consumer` | platform `AUTHENTICATED_USER` |
 
+## Run deterministic evaluations
+
+Create the sample versioned dataset, deterministic evaluators and suite, then start
+one or more asynchronous workers:
+
+```powershell
+docker compose exec -T studio_api python -m services.studio_api.seed_evaluation
+docker compose --profile evaluation up --build -d --scale evaluation_worker=2 evaluation_worker
+docker compose ps
+```
+
+In Studio, open an Agent Version that is already immutable. The Evaluation panel
+lists published datasets and compatible suites. Select an optional compatible
+baseline, submit the run, and inspect progress, case evidence, quality/cost/latency
+metrics and comparison deltas. Hidden certification runs expose only restricted
+status to builders.
+
+For a host-based worker instead of Compose:
+
+```powershell
+$env:DATABASE_URL = 'postgresql+psycopg://studio:studio@127.0.0.1:5432/studio?connect_timeout=5'
+.venv/Scripts/python.exe -m services.studio_api.seed_evaluation
+.venv/Scripts/python.exe -m services.studio_api.evaluation_worker --concurrency 4
+```
+
+Worker IDs are unique by default. If a worker stops after claiming a case, another
+worker reclaims it after the 60-second lease expires; fencing rejects a late result
+from the original worker. Use `--once` for a bounded drain.
+
 ## Exercise the Studio API
 
 In another PowerShell terminal:
@@ -215,11 +244,11 @@ The current task sequence is:
 002    Studio RBAC + approval foundations       DONE
 003    Agent Manifest + Capability Registry     DONE
 003.5  Studio Developer Console + Dev Auth      DONE
-004    Evaluation Platform                      NEXT
-005    Promotion policies + hidden certification planned
+004    Evaluation Platform                      DONE
+005    Promotion policies + hidden certification NEXT
 006    Super Agent runtime                      planned
 007    First travel vertical / Maps MCP         planned
 ```
 
-Review the Task 004 prompt next. See `codex/README.md` for the canonical task index.
+Review the Task 005 prompt next. See `codex/README.md` for the canonical task index.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
