@@ -14,15 +14,16 @@ trade-offs and known limitations.
 | 003 | DONE | Typed Agent Manifest and environment-scoped Capability Registry |
 | 003.5 | DONE | Studio Developer Console, Swagger Bearer auth ergonomics and local demo identities |
 | 004 | DONE | Evaluation Platform with immutable evidence, deterministic workers and Studio UI |
-| 005 | **NEXT** | Promotion policies and hidden certification |
+| 004.1 | **NEXT** | Evaluation correctness, durable credentials, large datasets and provider throttling |
+| 005 | PLANNED | Promotion policies and hidden certification |
 | 006 | PLANNED | Super Agent runtime |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 
 ## Next task
 
-Task 004 is complete. Review the Task 005 prompt next; it can consume immutable
-QualityObservations and restricted certification summaries without giving evaluation
-code authority to change lifecycle or registry state.
+Task 004 is complete but conditionally accepted. Run Task 004.1 next to close
+concurrency, authorization, durable-credential, large-dataset and provider-throttling
+gaps before Task 005 consumes EvaluationRun evidence.
 
 ## Important
 
