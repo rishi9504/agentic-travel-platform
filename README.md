@@ -42,6 +42,7 @@ packages/
 - [RBAC](docs/architecture/05-rbac.md)
 - [Capability Registry & Routing](docs/architecture/06-capability-registry-routing.md)
 - [Roadmap](docs/architecture/07-roadmap.md)
+- [System Design Through an Agent Platform](docs/system-design-agent-mapping/README.md)
 
 The diagrams are stored as Mermaid source so GitHub renders them directly and they remain easy to edit.
 
