@@ -1,7 +1,7 @@
 # Design Reviewer Pack v1
 
 **Classification:** personal, code-free architecture reference  
-**Coverage:** Studio control plane and Evaluation Platform through Task 004  
+**Coverage:** Studio control plane and Evaluation Platform through Task 004, plus the proposed Task 004.1 hardening design  
 **Review status:** conditionally accepted; hardening findings are listed below
 
 ## 1. Purpose
@@ -257,7 +257,37 @@ These are planning assumptions, not measured production claims. An RFD must repl
 them with the internal system's actual throughput, latency, retention, tenancy,
 regional, privacy and compliance requirements.
 
-## 12. Current Task 004 review findings
+## 12. Task 004.1 durability and scale target
+
+Before evaluation evidence becomes a promotion-policy input, the platform will make
+the following boundaries explicit:
+
+- **Session versus job lifetime:** browser close, disconnect, token expiry and logout
+  do not cancel accepted work. Reads and cancellation use current authorization;
+  workers execute under a bounded durable grant and service identity.
+- **Credential lifetime versus run lifetime:** workers acquire short-lived target or
+  provider credentials just in time through a `CredentialProvider`, refresh before
+  expiry and never persist the submitter's token or raw provider secrets.
+- **Dataset size versus API transaction:** large immutable datasets are paged and
+  materialized in bounded, checkpointed, idempotent batches after the API returns a
+  run ID. A later object-store manifest can replace the PostgreSQL case source.
+- **Provider quota versus worker concurrency:** admission is constrained by Requests
+  Per Minute (RPM), Tokens Per Minute (TPM) and concurrent calls at provider/model/
+  Region, tenant and run scopes. Quota delay becomes durable `not_before` state rather
+  than a sleeping worker.
+- **Capacity versus fairness:** large offline runs cannot consume the share reserved
+  for production traffic or starve other tenants/runs. Throttling reduces the
+  affected bucket and recovers cautiously after a stable window.
+- **Partial failure versus permanent drift:** renewable leases, fencing, single-writer
+  terminalization and idempotent reconciliation repair abandoned work without
+  duplicating logical evidence.
+
+No fixed Amazon Bedrock throttle belongs in the domain model. Quotas vary by account,
+model, Region, operation and throughput mode. Deployment configuration supplies the
+observed/granted quota and a conservative utilization policy; the scheduler records
+which limit created backpressure.
+
+## 13. Current Task 004 review findings
 
 The implementation preserves the main architecture, but these items should be
 resolved before evaluation evidence becomes a Task 005 promotion dependency.
@@ -313,7 +343,7 @@ These findings do not invalidate the control-plane/evidence architecture. They
 identify the difference between a strong deterministic vertical slice and a
 large-scale production implementation.
 
-## 13. RFD review questions
+## 14. RFD review questions
 
 For any proposed architecture, ask:
 
@@ -344,6 +374,10 @@ For any proposed architecture, ask:
 - Is there a lease, heartbeat and fencing mechanism?
 - Can two workers finalize or aggregate the same logical resource?
 - How does cancellation reach a terminal state after a crash?
+- Does accepted work survive browser logout and short-lived credential rotation?
+- Can a large input resume from a materialization checkpoint?
+- Which request, token and concurrency quota scopes apply, and how is capacity shared
+  fairly with latency-sensitive traffic?
 
 ### Security
 
@@ -361,7 +395,7 @@ For any proposed architecture, ask:
 - What signals justify moving to another queue, database or retrieval system?
 - Can operators correlate a user request, run, case, attempt and trace?
 
-## 14. How to use this pack
+## 15. How to use this pack
 
 Give this document and the companion work-assistant prompt to the approved assistant.
 Provide the internal RFD separately inside the company environment. Ask the assistant
