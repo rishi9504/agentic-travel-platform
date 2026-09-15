@@ -8,8 +8,9 @@
 003  Agent Manifest + Capability Registry         DONE
 003.5 Studio Developer Console + Dev Auth         DONE
 004  Evaluation Platform                          DONE
-004.1 Evaluation Correctness + Scale Hardening    DONE
-005  Promotion Policies + Hidden Certification    NEXT
+004.1 Evaluation Correctness + Scale Hardening    CONDITIONALLY ACCEPTED
+004.2 Evaluation Distributed Correctness Closure  NEXT
+005  Promotion Policies + Hidden Certification    PLANNED
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
@@ -71,6 +72,22 @@ on evidence with ambiguous terminalization or execution authority.
 
 See the [Task 004.1 prompt](../../codex/004.1-evaluation-correctness-and-scale-hardening.md)
 and [companion design note](../design/004.1-evaluation-correctness-and-scale-hardening.md).
+
+## Task 004.2 — Evaluation Distributed Correctness Closure
+
+Task 004.1 is conditionally accepted: its architecture is sound, but review found
+that several local mechanisms do not yet provide their claimed distributed
+guarantees. Task 004.2 closes shared hierarchical quota admission, adaptive throttle
+wiring, materializer ownership/fencing, scheduler and reconciler fairness,
+large-run query/memory complexity, physical deadline propagation and integrated
+credential-rotation coverage.
+
+The task adds no queue vendor or cloud infrastructure. Its contracts must remain
+portable across low-cost local deployment, DigitalOcean Kubernetes/Managed
+PostgreSQL/Spaces, and AWS EKS/RDS/S3.
+
+See the [Task 004.2 prompt](../../codex/004.2-evaluation-distributed-correctness-closure.md)
+and [companion design note](../design/004.2-evaluation-distributed-correctness-closure.md).
 
 ## Prompt and design-note convention
 
