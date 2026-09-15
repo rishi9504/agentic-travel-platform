@@ -1,7 +1,7 @@
 # Design Reviewer Pack v1
 
 **Classification:** personal, code-free architecture reference  
-**Coverage:** Studio control plane and Evaluation Platform through Task 004, plus the proposed Task 004.1 hardening design  
+**Coverage:** Studio control plane and Evaluation Platform through Task 004.1, plus the proposed Task 004.2 correctness closure  
 **Review status:** conditionally accepted; hardening findings are listed below
 
 ## 1. Purpose
@@ -287,61 +287,52 @@ model, Region, operation and throughput mode. Deployment configuration supplies 
 observed/granted quota and a conservative utilization policy; the scheduler records
 which limit created backpressure.
 
-## 13. Current Task 004 review findings
+## 13. Current Task 004.1 review findings
 
-The implementation preserves the main architecture, but these items should be
-resolved before evaluation evidence becomes a Task 005 promotion dependency.
+Task 004.1 implemented durable execution grants, browser-independent jobs,
+credential-provider boundaries, batched materialization, request fingerprints,
+heartbeats, fencing, timeouts, retry scheduling, artifact integrity, authorization
+closure and exact monetary evidence. Its Continuous Integration suite is green.
+
+The following distributed-scope gaps remain before evaluation evidence becomes a
+Task 005 promotion dependency.
 
 ### Blocking hardening
 
-1. **Run-finalization concurrency:** workers lock their own cases but not the parent
-   run while deciding terminal state and aggregating. Concurrent final cases can
-   leave the run stuck or race aggregation. Lock the run and make finalization
-   single-writer/idempotent, with a PostgreSQL test for two distinct final cases.
-2. **Cancellation recovery:** a worker crash after claim can leave the run in
-   CANCELLING; the dispatcher only reclaims work from queued/running runs. Add a
-   cancellation reaper/reconciliation path that expires active leases and reaches
-   CANCELLED.
-3. **Lease duration:** the lease is fixed at 60 seconds while configured case
-   timeout can be much longer and evaluators have no timeout. Add heartbeat/renewal
-   or derive a safe lease from bounded execution time; preserve fencing.
-4. **Idempotency binding:** caller + key is unique, but the key is not bound to a
-   canonical request fingerprint. Reusing a key with a different target/dataset/
-   suite currently returns the old run. Store and compare the request hash and
-   reauthorize access when returning an existing run.
-5. **Baseline authorization:** compatibility is checked, but access to the baseline
-   run's agent is not. Authorize both the candidate and baseline evidence before
-   exposing metric deltas.
-6. **Visible asset detail permissions:** some visible dataset-case, evaluator-version
-   and suite-version detail routes authenticate without requiring the intended
-   evaluation read permission. Apply centralized read authorization consistently.
+1. **Quota scope:** the current limiter uses one leaf key containing `run_id`, so
+   separate runs do not share their provider/model parent quota. Admission must be
+   atomic across provider, tenant and run scopes.
+2. **Adaptive throttling:** the reduction factor is not applied by admission, worker
+   failure paths do not invoke throttle/recovery, and in-flight capacity can leak
+   when invocation fails before reconciliation.
+3. **Materialization race:** the run lock is released while the page is read. Two
+   materializers can fetch the same cursor and both advance progress even when the
+   row uniqueness constraint skips duplicate inserts.
+4. **Dispatcher fairness:** inspecting a fixed first 100 cases still permits a large
+   saturated run to hide later runnable runs.
+5. **Reconciler fairness:** repeatedly selecting the oldest active run can starve
+   later repairable runs when the oldest run has nothing due.
+6. **Large-run complexity:** budget checks scan all cases after every completion and
+   final aggregation loads all cases/results, so execution work can become quadratic
+   or memory-heavy despite batched materialization.
+7. **Physical timeout:** fencing rejects a late write, but cancelling a Python
+   `Future` does not stop an already-running external call. Adapters need transport
+   deadlines, cooperative cancellation and bounded worker resources.
 
 ### Important follow-up
 
-1. Enforce evaluator requires_reference before execution; missing references must
-   not become false target-quality failures.
-2. Execute or reject declared suite aggregation configuration; it is currently
-   stored while the worker always uses fixed mean/exclude behavior.
-3. Implement retry backoff or remove it from the claimed execution policy until it
-   is real.
-4. Add evaluator timeout semantics and stable invocation idempotency identities for
-   real adapters with possible side effects.
-5. Replace the path/method-only frontend check with OpenAPI-derived response types or
-   a schema-level compatibility test.
-6. Remove or deprecate the older no-op evaluation-hook endpoint so the platform has
-   one authoritative evaluation API.
-7. Wire ExecutionResult artifacts through ArtifactStore and EvaluationArtifact when
-   real adapters begin producing large evidence; verify content on retrieval.
-8. Avoid dispatcher starvation when the first eligible case belongs to a run already
-   at its concurrency limit.
-9. Add database check constraints for evaluation state, visibility, purpose, family
-   and failure-category columns, complementing domain validation.
-10. Use decimal database types for monetary cost if cost becomes policy or billing
-    evidence.
+1. Prove credential rotation through the full worker path across several batches and
+   a restart, not only through a credential-provider unit test.
+2. Bound active calls by the remaining run/execution-grant deadline; heartbeat must
+   not extend ownership beyond that deadline.
+3. Add adversarial PostgreSQL tests for concurrent materialization and scheduler/
+   reconciler starvation beyond the old scan window.
+4. Preserve cloud-neutral contracts so the same design can later map to DigitalOcean
+   or Amazon Web Services without changing evaluation evidence semantics.
 
-These findings do not invalidate the control-plane/evidence architecture. They
-identify the difference between a strong deterministic vertical slice and a
-large-scale production implementation.
+These findings do not invalidate the control-plane/evidence architecture. Task 004.2
+exists specifically to close the gap between the successful local vertical slice and
+the distributed guarantees claimed by the design.
 
 ## 14. RFD review questions
 
