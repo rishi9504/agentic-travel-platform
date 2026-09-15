@@ -245,10 +245,11 @@ The current task sequence is:
 003    Agent Manifest + Capability Registry     DONE
 003.5  Studio Developer Console + Dev Auth      DONE
 004    Evaluation Platform                      DONE
-005    Promotion policies + hidden certification NEXT
+004.1  Evaluation correctness + scale hardening NEXT
+005    Promotion policies + hidden certification planned
 006    Super Agent runtime                      planned
 007    First travel vertical / Maps MCP         planned
 ```
 
-Review the Task 005 prompt next. See `codex/README.md` for the canonical task index.
+Run Task 004.1 next. See `codex/README.md` for the canonical task index.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
