@@ -19,10 +19,11 @@ details. Do not add any of those materials here.
 
 ## Status
 
-Version 1 describes the platform through Task 004. Task 004 is **conditionally
-accepted**: its main architectural boundaries are correct, but the pack records
-worker-concurrency and authorization findings that should be hardened before Task
-005 relies on the evidence as a promotion input.
+Version 1 describes the platform through Task 004 and the proposed Task 004.1
+hardening design. Task 004 is **conditionally accepted**: its main architectural
+boundaries are correct, but the pack records concurrency, authorization, durable-job,
+large-dataset and provider-throttling work that Task 004.1 must finish before Task 005
+relies on the evidence as a promotion input.
 
 After hardening, update the findings section and tag the repository as
 `design-review-v1` before treating this as a stable external reference snapshot.
