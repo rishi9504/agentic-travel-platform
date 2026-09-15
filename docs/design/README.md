@@ -15,8 +15,9 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 
 | Task | Prompt | Companion design note | Status |
 |---|---|---|---|
-| 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Implemented and hardened |
-| 004.1 | [`codex/004.1-evaluation-correctness-and-scale-hardening.md`](../../codex/004.1-evaluation-correctness-and-scale-hardening.md) | [`004.1-evaluation-correctness-and-scale-hardening.md`](004.1-evaluation-correctness-and-scale-hardening.md) | Implemented |
+| 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Implemented |
+| 004.1 | [`codex/004.1-evaluation-correctness-and-scale-hardening.md`](../../codex/004.1-evaluation-correctness-and-scale-hardening.md) | [`004.1-evaluation-correctness-and-scale-hardening.md`](004.1-evaluation-correctness-and-scale-hardening.md) | Implemented; conditionally accepted |
+| 004.2 | [`codex/004.2-evaluation-distributed-correctness-closure.md`](../../codex/004.2-evaluation-distributed-correctness-closure.md) | [`004.2-evaluation-distributed-correctness-closure.md`](004.2-evaluation-distributed-correctness-closure.md) | Ready for implementation |
 
 ## Required sections for future design notes
 
