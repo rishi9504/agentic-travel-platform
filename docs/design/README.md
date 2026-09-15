@@ -1,0 +1,36 @@
+# Design Notes Index
+
+Codex prompts specify **what must be implemented**. Companion design notes explain **why the architecture is shaped that way**, which alternatives were rejected, how failures are handled, and how the decision should evolve at scale.
+
+Beginning with Task 004, every implementation prompt must have one same-numbered companion note:
+
+```text
+codex/NNN-task-name.md
+docs/design/NNN-task-name.md
+```
+
+Both files must link to each other. Codex reads the design note before implementation and updates it afterward to record the actual implementation, deviations, trade-offs, operational behavior and known limitations. The prompt remains an executable contract; the design note remains the study/reference document.
+
+Architecture notes in `docs/architecture/` describe cross-task system boundaries. Design notes here are task-specific and may link to those broader documents. Existing Tasks 001–003.5 predate this convention; their implemented architecture is documented in `docs/architecture/00` through `07`.
+
+| Task | Prompt | Companion design note | Status |
+|---|---|---|---|
+| 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Ready for review |
+
+## Required sections for future design notes
+
+- problem and constraints
+- requirements and non-goals
+- proposed domain/component model
+- data ownership and invariants
+- request/event/state flows
+- security and authorization boundaries
+- concurrency, idempotency and failure semantics
+- observability and operations
+- options considered and rejected
+- scale/evolution path
+- impact on future tasks
+- interview takeaways
+- post-implementation deviations and known limitations
+
+The note should contain explicit design rationale, not private hidden chain-of-thought or a generated list of changed files.

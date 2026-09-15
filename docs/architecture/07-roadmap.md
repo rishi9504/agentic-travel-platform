@@ -39,7 +39,7 @@ It explicitly does **not** implement the Evaluation Platform, production Single 
 
 ## Task 004 — Evaluation Platform
 
-Task 004 starts only after Task 003.5 is accepted. The Evaluation Platform should integrate with:
+Task 004 starts only after Task 003.5 is accepted. The Evaluation Platform integrates with:
 
 - immutable AgentVersion identity
 - validated Agent Manifest
@@ -48,7 +48,24 @@ Task 004 starts only after Task 003.5 is accepted. The Evaluation Platform shoul
 - Capability Registry quality metadata
 - the Studio UI shell established in Task 003.5
 
-The evaluation design must distinguish development-visible evaluations, certification/holdout evaluations and later production/online signals. Full requirements belong in the Task 004 prompt and should be reviewed before implementation.
+The evaluation design distinguishes development-visible evaluations,
+certification/holdout evidence and later production/online signals. It also
+establishes immutable datasets/evaluators/suites, a generic target-invocation and
+trace contract, asynchronous worker leases and fencing, case-level retry,
+provider-neutral adapters, baseline comparison, multidimensional cost/latency/
+quality evidence and provenance-bearing QualityObservations.
+
+Review the [Task 004 prompt](../../codex/004-evaluation-platform.md) together with
+its [companion design note](../design/004-evaluation-platform.md) before
+implementation.
+
+## Prompt and design-note convention
+
+Beginning with Task 004, every executable `codex/NNN-*.md` prompt has one
+same-numbered `docs/design/NNN-*.md` companion. The prompt constrains implementation;
+the design note records rationale, alternatives, failure semantics, scale evolution
+and interview takeaways. Codex must update the design note after implementation so
+the repository retains both the proposed and actual architecture.
 
 ## Task 005 — Promotion Policies
 
