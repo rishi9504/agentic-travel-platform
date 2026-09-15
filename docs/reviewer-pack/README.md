@@ -19,13 +19,13 @@ details. Do not add any of those materials here.
 
 ## Status
 
-Version 1 describes the platform through Task 004 and the proposed Task 004.1
-hardening design. Task 004 is **conditionally accepted**: its main architectural
-boundaries are correct, but the pack records concurrency, authorization, durable-job,
-large-dataset and provider-throttling work that Task 004.1 must finish before Task 005
-relies on the evidence as a promotion input.
+Version 1 describes the platform through implemented Task 004.1 and the proposed
+Task 004.2 correctness closure. Task 004.1 is **conditionally accepted**: its main
+architectural boundaries are correct, but the pack records remaining shared-quota,
+materialization, fairness, large-run and physical-timeout gaps that Task 004.2 must
+close before Task 005 relies on the evidence as a promotion input.
 
-After hardening, update the findings section and tag the repository as
+After Task 004.2, update the findings section and tag the repository as
 `design-review-v1` before treating this as a stable external reference snapshot.
 
 ## Sharing boundary
