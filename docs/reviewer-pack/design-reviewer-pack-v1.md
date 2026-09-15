@@ -257,10 +257,12 @@ These are planning assumptions, not measured production claims. An RFD must repl
 them with the internal system's actual throughput, latency, retention, tenancy,
 regional, privacy and compliance requirements.
 
-## 12. Task 004.1 durability and scale target
+## 12. Task 004.1 durability and scale implementation
 
-Before evaluation evidence becomes a promotion-policy input, the platform will make
-the following boundaries explicit:
+Task 004.1 made the following boundaries explicit in the implemented vertical
+slice. Task 004.2 must still prove the noted guarantees at multi-run,
+multi-materializer and substantial-dataset scope before promotion policy relies on
+them:
 
 - **Session versus job lifetime:** browser close, disconnect, token expiry and logout
   do not cancel accepted work. Reads and cancellation use current authorization;
@@ -271,13 +273,13 @@ the following boundaries explicit:
 - **Dataset size versus API transaction:** large immutable datasets are paged and
   materialized in bounded, checkpointed, idempotent batches after the API returns a
   run ID. A later object-store manifest can replace the PostgreSQL case source.
-- **Provider quota versus worker concurrency:** admission is constrained by Requests
-  Per Minute (RPM), Tokens Per Minute (TPM) and concurrent calls at provider/model/
-  Region, tenant and run scopes. Quota delay becomes durable `not_before` state rather
-  than a sleeping worker.
-- **Capacity versus fairness:** large offline runs cannot consume the share reserved
-  for production traffic or starve other tenants/runs. Throttling reduces the
-  affected bucket and recovers cautiously after a stable window.
+- **Provider quota versus worker concurrency:** the implementation models Requests
+  Per Minute (RPM), Tokens Per Minute (TPM), concurrency and durable `not_before`
+  delay. Task 004.2 must make provider/model, tenant and run scopes genuinely
+  hierarchical and shared across runs.
+- **Capacity versus fairness:** the implementation has per-run limits and adaptive
+  throttle state. Task 004.2 must wire that state into admission and prove bounded
+  progress across large and small runs.
 - **Partial failure versus permanent drift:** renewable leases, fencing, single-writer
   terminalization and idempotent reconciliation repair abandoned work without
   duplicating logical evidence.
