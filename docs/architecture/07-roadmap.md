@@ -9,8 +9,9 @@
 003.5 Studio Developer Console + Dev Auth         DONE
 004  Evaluation Platform                          DONE
 004.1 Evaluation Correctness + Scale Hardening    DONE
-004.2 Evaluation Distributed Correctness Closure  DONE
-005  Promotion Policies + Hidden Certification    NEXT
+004.2 Evaluation Distributed Correctness Closure  CONDITIONALLY ACCEPTED
+004.3 Evaluation Closure Verification             NEXT
+005  Promotion Policies + Hidden Certification    PLANNED
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
@@ -76,10 +77,12 @@ and [companion design note](../design/004.1-evaluation-correctness-and-scale-har
 ## Task 004.2 — Evaluation Distributed Correctness Closure
 
 Review found that several Task 004.1 local mechanisms did not yet provide their
-claimed distributed guarantees. Task 004.2 closes shared hierarchical quota admission, adaptive throttle
-wiring, materializer ownership/fencing, scheduler and reconciler fairness,
-large-run query/memory complexity, physical deadline propagation and integrated
-credential-rotation coverage.
+claimed distributed guarantees. Task 004.2 introduced hierarchical quota admission,
+adaptive throttle wiring, materializer ownership/fencing, persisted scheduler state,
+due-driven reconciliation, incremental accounting, deadline propagation and integrated
+credential-rotation coverage. Independent review accepted those mechanisms but found
+remaining adversarial-path gaps, so the task is conditionally accepted rather than
+complete.
 
 The task adds no queue vendor or cloud infrastructure. Its contracts must remain
 portable across low-cost local deployment, DigitalOcean Kubernetes/Managed
@@ -87,6 +90,18 @@ PostgreSQL/Spaces, and AWS EKS/RDS/S3.
 
 See the [Task 004.2 prompt](../../codex/004.2-evaluation-distributed-correctness-closure.md)
 and [companion design note](../design/004.2-evaluation-distributed-correctness-closure.md).
+
+## Task 004.3 — Evaluation Closure Verification
+
+Task 004.3 closes the remaining implementation/guarantee mismatch before promotion
+policy consumes evaluation output: each physical provider call receives admission;
+external evaluators receive the deadline/cancellation envelope; saturated or invalid
+runs cannot block runnable work; normal completion avoids run-wide per-case counts;
+reconciliation cannot hide later anomalies or publish stale aggregates; and a forced
+materializer lease takeover proves fencing.
+
+See the [Task 004.3 prompt](../../codex/004.3-evaluation-closure-verification.md)
+and [companion design note](../design/004.3-evaluation-closure-verification.md).
 
 ## Prompt and design-note convention
 
