@@ -149,6 +149,14 @@ materialize large datasets in batches, and run reconciliation while idle. Use
 .venv/Scripts/python.exe -m services.studio_api.evaluation_worker --reconcile-once
 ```
 
+Dispatch is fair across runs by persisted least-recently-served time. Materializers
+use a fenced lease, and reconciliation selects only due work. Provider admission
+atomically reserves provider/model, tenant, run and process-local capacity while
+preserving a production share. The included quota coordinator enforces this hierarchy
+inside one process only; multi-process deployments must supply a shared coordinator.
+Adapters receive an absolute deadline, stable logical invocation ID and cooperative
+cancellation signal. A fixed call pool bounds adapters that violate that contract.
+
 Accepted runs use a durable, non-secret execution grant and continue after logout or
 browser closure. A Super Admin can revoke that authority through
 `POST /evaluation-runs/{run_id}/execution-grant/revoke`. Current RBAC is always
@@ -257,12 +265,12 @@ The current task sequence is:
 003    Agent Manifest + Capability Registry     DONE
 003.5  Studio Developer Console + Dev Auth      DONE
 004    Evaluation Platform                      DONE
-004.1  Evaluation correctness + scale hardening CONDITIONALLY ACCEPTED
-004.2  Evaluation distributed correctness       NEXT
-005    Promotion policies + hidden certification planned
+004.1  Evaluation correctness + scale hardening DONE (closed by 004.2)
+004.2  Evaluation distributed correctness       DONE
+005    Promotion policies + hidden certification NEXT
 006    Super Agent runtime                       planned
 007    First travel vertical / Maps MCP          planned
 ```
 
-Run Task 004.2 next. See `codex/README.md` for the canonical task index.
+Run Task 005 next. See `codex/README.md` for the canonical task index.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.

@@ -279,6 +279,7 @@ def create_router(session, principal):
             grant.revoked_at, grant.revoked_by, grant.revocation_reason = datetime.now(timezone.utc), actor.name, body.description or body.name
             if run.state not in {"COMPLETED", "PARTIAL", "FAILED", "CANCELLED", "CANCELLING"}:
                 evaluation.transition_run(run, "CANCELLING"); run.cancellation_requested = True
+            run.next_reconcile_at = datetime.now(timezone.utc)
             domain.audit(db, actor, "evaluation.execution_grant.revoked", run, agent_id=run.agent_id, classification=run.classification)
         return {"run_id": run.id, "revoked": True, "revoked_at": grant.revoked_at}
 

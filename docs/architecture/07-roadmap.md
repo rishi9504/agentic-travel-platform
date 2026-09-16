@@ -8,9 +8,9 @@
 003  Agent Manifest + Capability Registry         DONE
 003.5 Studio Developer Console + Dev Auth         DONE
 004  Evaluation Platform                          DONE
-004.1 Evaluation Correctness + Scale Hardening    CONDITIONALLY ACCEPTED
-004.2 Evaluation Distributed Correctness Closure  NEXT
-005  Promotion Policies + Hidden Certification    PLANNED
+004.1 Evaluation Correctness + Scale Hardening    DONE
+004.2 Evaluation Distributed Correctness Closure  DONE
+005  Promotion Policies + Hidden Certification    NEXT
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
@@ -75,9 +75,8 @@ and [companion design note](../design/004.1-evaluation-correctness-and-scale-har
 
 ## Task 004.2 — Evaluation Distributed Correctness Closure
 
-Task 004.1 is conditionally accepted: its architecture is sound, but review found
-that several local mechanisms do not yet provide their claimed distributed
-guarantees. Task 004.2 closes shared hierarchical quota admission, adaptive throttle
+Review found that several Task 004.1 local mechanisms did not yet provide their
+claimed distributed guarantees. Task 004.2 closes shared hierarchical quota admission, adaptive throttle
 wiring, materializer ownership/fencing, scheduler and reconciler fairness,
 large-run query/memory complexity, physical deadline propagation and integrated
 credential-rotation coverage.

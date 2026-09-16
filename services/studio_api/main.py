@@ -81,7 +81,7 @@ def serialize(obj):
 
 
 def create_app(factory=None, tokens=None, capability_search=None, cors_origins=None):
-    app = FastAPI(title="Studio API", version="0.4.1")
+    app = FastAPI(title="Studio API", version="0.4.2")
     factory = factory or session_factory()
     capability_search = capability_search or registry.SqlCapabilitySearch()
     # Tokens map to server-configured identities; callers cannot choose a role.

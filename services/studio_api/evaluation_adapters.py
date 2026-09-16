@@ -3,6 +3,7 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from typing import Protocol
 from uuid import uuid4
+from datetime import datetime, timezone
 
 
 FAILURE_CATEGORIES = {
@@ -56,6 +57,7 @@ class EvaluatorOutcome:
 
 
 class EvaluationTargetInvoker(Protocol):
+    """Adapters must honor context absolute_deadline/cancellation_event and logical_invocation_id."""
     def invoke(self, target: EvaluationTargetRef, case_input: dict, context: dict) -> ExecutionResult: ...
 
 
@@ -66,9 +68,17 @@ class EvaluatorAdapter(Protocol):
 class FakeAgentVersionInvoker:
     """Exact-version fixture adapter used by local development and CI."""
     def invoke(self, target, case_input, context):
+        delay = float(case_input.get("cooperative_delay_seconds", 0))
+        while delay > 0:
+            if context["cancellation_event"].wait(min(.01, delay)):
+                raise AdapterFailure("CANCELLED", "Invocation cancelled", False)
+            delay -= .01
+            if datetime.now(timezone.utc) >= context["absolute_deadline"]:
+                raise AdapterFailure("TIMEOUT", "Transport deadline reached", True)
         failure = case_input.get("simulate_failure")
         if failure:
-            raise AdapterFailure(failure.get("category", "TARGET_FAILURE"), "Deterministic target failure", bool(failure.get("retryable")))
+            raise AdapterFailure(failure.get("category", "TARGET_FAILURE"), "Deterministic target failure",
+                                 bool(failure.get("retryable")), failure.get("retry_after_seconds"))
         output = case_input.get("fixture_output", case_input.get("input", case_input))
         return ExecutionResult(
             output=output, trajectory=case_input.get("trajectory", []),

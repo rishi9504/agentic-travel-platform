@@ -3,7 +3,7 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from . import authorization as auth, domain
@@ -206,7 +206,8 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
         execution_policy=policy, invocation_adapter_key=invocation_adapter_key, invocation_configuration=invocation_configuration,
         snapshot_hash=canonical_hash(snapshot), submitted_by=actor.name, idempotency_key=idempotency_key,
         request_fingerprint=request_fingerprint, classification=classification, total_cases=dataset_version.case_count,
-        state="MATERIALIZING", deadline_at=now + timedelta(seconds=policy["run_timeout_seconds"]))
+        state="MATERIALIZING", deadline_at=now + timedelta(seconds=policy["run_timeout_seconds"]),
+        next_reconcile_at=now)
     try:
         with db.begin_nested():
             db.add(run); db.flush()
@@ -228,8 +229,12 @@ def cancel_run(db, actor, run_id):
     if run.state in {"COMPLETED", "PARTIAL", "FAILED", "CANCELLED"}: raise DomainError("Terminal evaluation runs are immutable")
     if run.state != "CANCELLING": transition_run(run, "CANCELLING")
     run.cancellation_requested = True
-    pending = db.scalars(select(CaseExecution).where(CaseExecution.run_id == run.id, CaseExecution.state == "PENDING")).all()
-    for case in pending: transition_case(case, "CANCELLED")
+    run.next_reconcile_at = datetime.now(timezone.utc)
+    cancelled = db.execute(update(CaseExecution).where(
+        CaseExecution.run_id == run.id, CaseExecution.state == "PENDING").values(
+            state="CANCELLED", completed_at=datetime.now(timezone.utc), accounting_applied=True,
+            error_category="CANCELLED", error_message="Run cancellation requested"))
+    run.cancelled_cases += cancelled.rowcount
     if not db.scalar(select(CaseExecution.id).where(CaseExecution.run_id == run.id, CaseExecution.state.in_(["CLAIMED", "RUNNING"]))):
         transition_run(run, "CANCELLED"); run.finished_at = datetime.now(timezone.utc)
     domain.audit(db, actor, "evaluation.run.cancellation_requested", run, agent_id=run.agent_id, classification=run.classification)

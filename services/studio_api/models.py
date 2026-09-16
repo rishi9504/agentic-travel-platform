@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -232,7 +232,8 @@ class EvaluationRun(Record, Base):
     __tablename__ = "evaluation_runs"
     __table_args__ = (UniqueConstraint("submitted_by", "idempotency_key", name="uq_evaluation_submission"),
         CheckConstraint("state IN ('MATERIALIZING','QUEUED','RUNNING','CANCELLING','COMPLETED','PARTIAL','FAILED','CANCELLED')", name="ck_evaluation_run_state"),
-        CheckConstraint("classification IN ('VISIBLE','HIDDEN')", name="ck_evaluation_run_classification"))
+        CheckConstraint("classification IN ('VISIBLE','HIDDEN')", name="ck_evaluation_run_classification"),
+        Index("ix_evaluation_runs_scheduler", "state", "last_dispatched_at", "created_at"))
     target_type: Mapped[str] = mapped_column(String(30))
     target_version_id: Mapped[str] = mapped_column(ForeignKey("agent_versions.id"), index=True)
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), index=True)
@@ -251,9 +252,22 @@ class EvaluationRun(Record, Base):
     total_cases: Mapped[int] = mapped_column(Integer)
     materialized_cases: Mapped[int] = mapped_column(Integer, default=0)
     materialization_cursor: Mapped[int] = mapped_column(Integer, default=0)
+    materialization_token: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    materialization_owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    materialization_fence: Mapped[int] = mapped_column(Integer, default=0)
+    materialization_lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     materialization_error: Mapped[str | None] = mapped_column(String, nullable=True)
     completed_cases: Mapped[int] = mapped_column(Integer, default=0)
     failed_cases: Mapped[int] = mapped_column(Integer, default=0)
+    cancelled_cases: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    model_calls: Mapped[int] = mapped_column(Integer, default=0)
+    tool_calls: Mapped[int] = mapped_column(Integer, default=0)
+    estimated_cost: Mapped[Decimal] = mapped_column(Numeric(20, 8), default=Decimal("0"))
+    last_dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    next_reconcile_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    last_reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancellation_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -264,7 +278,9 @@ class CaseExecution(Record, Base):
     __tablename__ = "case_executions"
     __table_args__ = (UniqueConstraint("run_id", "case_id"),
         CheckConstraint("state IN ('PENDING','CLAIMED','RUNNING','RETRYABLE_FAILURE','TERMINAL_FAILURE','COMPLETED','CANCELLED')", name="ck_case_execution_state"),
-        CheckConstraint("error_category IS NULL OR error_category IN ('TARGET_FAILURE','EVALUATOR_FAILURE','INFRASTRUCTURE_FAILURE','TIMEOUT','RATE_LIMIT','AUTHENTICATION_FAILURE','INVALID_OUTPUT','POLICY_FAILURE','DEADLINE_EXCEEDED','BUDGET_EXCEEDED','CANCELLED')", name="ck_case_failure_category"))
+        CheckConstraint("error_category IS NULL OR error_category IN ('TARGET_FAILURE','EVALUATOR_FAILURE','INFRASTRUCTURE_FAILURE','TIMEOUT','RATE_LIMIT','AUTHENTICATION_FAILURE','INVALID_OUTPUT','POLICY_FAILURE','DEADLINE_EXCEEDED','BUDGET_EXCEEDED','CANCELLED')", name="ck_case_failure_category"),
+        Index("ix_case_executions_claim", "run_id", "state", "not_before", "ordinal"),
+        Index("ix_case_executions_repair", "run_id", "state", "lease_expires_at"))
     run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id"), index=True)
     case_id: Mapped[str] = mapped_column(ForeignKey("evaluation_cases.id"))
     ordinal: Mapped[int] = mapped_column(Integer)
@@ -277,6 +293,14 @@ class CaseExecution(Record, Base):
     attempt_count: Mapped[int] = mapped_column(Integer, default=0)
     logical_invocation_id: Mapped[str] = mapped_column(String(64), default="")
     execution_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    accounting_applied: Mapped[bool] = mapped_column(Boolean, default=False)
+    latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    model_calls: Mapped[int] = mapped_column(Integer, default=0)
+    tool_calls: Mapped[int] = mapped_column(Integer, default=0)
+    estimated_cost: Mapped[Decimal] = mapped_column(Numeric(20, 8), default=Decimal("0"))
+    currency: Mapped[str | None] = mapped_column(String(30), nullable=True)
     error_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
