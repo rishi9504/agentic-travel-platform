@@ -43,6 +43,7 @@ constraints.
 
 ## Current boundary
 
-These pages describe implemented architecture through Task 004.1 and the distributed
-correctness target of Task 004.2. Future tasks should extend the relevant chapter
-rather than creating a new review pack.
+These pages describe implemented architecture through Task 004.2, including its
+documented process-local limits and the adversarial gaps isolated for Task 004.3.
+Future tasks should extend the relevant chapter rather than creating a separate
+review pack.
