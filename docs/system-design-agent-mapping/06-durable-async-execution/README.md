@@ -46,3 +46,23 @@ bounded memory.
 Trace one worker crash from claim through lease expiry, reclaim and rejection of the
 late write. Then state the delivery guarantee precisely instead of claiming
 "exactly once."
+
+
+## Current implementation checkpoint
+
+Task 004.2 now implements durable run state, materializer leases/fences, case leases,
+incremental counters, persisted dispatch ordering, due reconciliation and bounded call
+pools. Independent review also produced a useful system-design lesson: adding the
+right mechanism is not enough if one retry, evaluator or repair path bypasses it.
+
+Task 004.3 therefore verifies five end-to-end properties:
+
+- every physical provider request receives admission;
+- every external-I/O adapter receives deadline and cancellation context;
+- fairness excludes work that cannot run now;
+- normal completion does not rescan the run after every case;
+- bounded repair pages cannot permanently hide later anomalies or publish stale
+  aggregates.
+
+This is the distinction an architecture review should make between a locally plausible
+component and a system-wide invariant.
