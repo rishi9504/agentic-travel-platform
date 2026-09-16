@@ -14,16 +14,18 @@ trade-offs and known limitations.
 | 003 | DONE | Typed Agent Manifest and environment-scoped Capability Registry |
 | 003.5 | DONE | Studio Developer Console, Swagger Bearer auth ergonomics and local demo identities |
 | 004 | DONE | Evaluation Platform with immutable evidence, deterministic workers and Studio UI |
-| 004.1 | DONE | Evaluation correctness, durable credentials, large datasets and provider throttling; distributed gaps closed by 004.2 |
-| 004.2 | DONE | Close distributed quota, materialization, fairness, scale and deadline gaps |
-| 005 | **NEXT** | Promotion policies and hidden certification |
+| 004.1 | DONE | Evaluation correctness, durable credentials, large datasets and provider throttling |
+| 004.2 | CONDITIONALLY ACCEPTED | Distributed mechanisms implemented; adversarial review found remaining admission, fairness, repair and complexity gaps |
+| 004.3 | **NEXT** | Verify every provider call, remove scheduler/repair head-of-line blocking and make completion truly incremental |
+| 005 | PLANNED | Promotion policies and hidden certification |
 | 006 | PLANNED | Super Agent runtime |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 
 ## Next task
 
-Tasks 004.1 and 004.2 now provide the evaluation evidence foundation. Run Task 005
-next to consume it through explicit promotion policy and hidden certification gates.
+Run Task 004.3 next. Task 005 must not consume evaluation evidence until the remaining
+physical-call admission, external-evaluator deadline, scheduler, completion-complexity,
+repair-batching and stale-materializer tests pass.
 
 ## Important
 
