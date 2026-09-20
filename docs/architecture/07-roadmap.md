@@ -9,8 +9,8 @@
 003.5 Studio Developer Console + Dev Auth         DONE
 004  Evaluation Platform                          DONE
 004.1 Evaluation Correctness + Scale Hardening    DONE
-004.2 Evaluation Distributed Correctness Closure  CONDITIONALLY ACCEPTED
-004.3 Evaluation Closure Verification             NEXT
+004.2 Evaluation Distributed Correctness Closure  DONE
+004.3 Evaluation Closure Verification             DONE
 005  Promotion Policies + Hidden Certification    PLANNED
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
@@ -81,8 +81,7 @@ claimed distributed guarantees. Task 004.2 introduced hierarchical quota admissi
 adaptive throttle wiring, materializer ownership/fencing, persisted scheduler state,
 due-driven reconciliation, incremental accounting, deadline propagation and integrated
 credential-rotation coverage. Independent review accepted those mechanisms but found
-remaining adversarial-path gaps, so the task is conditionally accepted rather than
-complete.
+remaining adversarial-path gaps. Task 004.3 subsequently closed and verified those gaps.
 
 The task adds no queue vendor or cloud infrastructure. Its contracts must remain
 portable across low-cost local deployment, DigitalOcean Kubernetes/Managed
@@ -99,6 +98,10 @@ external evaluators receive the deadline/cancellation envelope; saturated or inv
 runs cannot block runnable work; normal completion avoids run-wide per-case counts;
 reconciliation cannot hide later anomalies or publish stale aggregates; and a forced
 materializer lease takeover proves fencing.
+
+Implemented and locally verified: 121 PostgreSQL tests passed; SQLite passed 109 tests
+with 12 PostgreSQL-only skips; migration drift, frontend tests/build and Compose
+validation passed. The next task is 005; it is not part of this implementation.
 
 See the [Task 004.3 prompt](../../codex/004.3-evaluation-closure-verification.md)
 and [companion design note](../design/004.3-evaluation-closure-verification.md).

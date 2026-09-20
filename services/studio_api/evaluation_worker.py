@@ -19,7 +19,7 @@ from . import domain
 from .authorization import Principal
 from .database import session_factory
 from .artifacts import LocalArtifactStore
-from .evaluation_adapters import AdapterFailure, EvaluationTargetRef, ExecutionResult, evaluator_adapter, target_invoker
+from .evaluation_adapters import AdapterFailure, EvaluationTargetRef, EvaluatorOutcome, ExecutionResult, evaluator_adapter, target_invoker
 from .evaluation_domain import transition_case, transition_run
 from .evaluation_runtime import InMemoryRateLimitCoordinator, RotatingFakeCredentialProvider, RunMaterializer
 from .evaluation_observability import telemetry
@@ -46,8 +46,12 @@ class ClaimedWork:
     execution_snapshot: dict | None
     run_deadline: datetime
     grant_deadline: datetime
-    run_deadline: datetime
-    grant_deadline: datetime
+
+
+class AdmissionDeferred(Exception):
+    def __init__(self, not_before, reason):
+        self.not_before, self.reason = not_before, reason
+        super().__init__(reason)
 
 
 def canonical_invocation_id(run_id, case_id, stage):
@@ -72,25 +76,51 @@ class DatabaseJobDispatcher:
             work = self._claim_once(worker_id, lease_seconds)
             if work is not None: return work
             with self.factory() as db:
-                active_runs = db.scalar(select(func.count()).select_from(EvaluationRun).where(
-                    EvaluationRun.state.in_(["MATERIALIZING", "QUEUED", "RUNNING"])))
-            if not active_runs: return None
+                work_remains = db.scalar(select(or_(
+                    self._runnable_run_query(self.clock()).exists(),
+                    select(EvaluationRun.id).where(EvaluationRun.state == "MATERIALIZING").exists(),
+                )))
+            # Read both states in one snapshot: a peer may move MATERIALIZING to
+            # QUEUED between statements, or may not have committed its owner yet.
+            if not work_remains: return None
             if attempt < 19: time.sleep(.02)
         return None
+
+    @staticmethod
+    def _runnable_run_query(now):
+        eligible_case = or_(
+            CaseExecution.state == "PENDING",
+            (CaseExecution.state.in_(["CLAIMED", "RUNNING"])) & (CaseExecution.lease_expires_at < now),
+        )
+        runnable_case = select(CaseExecution.id).where(
+            CaseExecution.run_id == EvaluationRun.id, eligible_case,
+            or_(CaseExecution.not_before.is_(None), CaseExecution.not_before <= now),
+        ).exists()
+        active_count = select(func.count()).select_from(CaseExecution).where(
+            CaseExecution.run_id == EvaluationRun.id,
+            CaseExecution.state.in_(["CLAIMED", "RUNNING"]),
+            or_(CaseExecution.lease_expires_at.is_(None), CaseExecution.lease_expires_at >= now),
+        ).correlate(EvaluationRun).scalar_subquery()
+        valid_grant = select(EvaluationExecutionGrant.id).where(
+            EvaluationExecutionGrant.run_id == EvaluationRun.id,
+            EvaluationExecutionGrant.revoked_at.is_(None),
+            EvaluationExecutionGrant.deadline_at > now,
+        ).exists()
+        return select(EvaluationRun).where(
+            EvaluationRun.state.in_(["QUEUED", "RUNNING"]),
+            EvaluationRun.cancellation_requested.is_(False),
+            or_(EvaluationRun.deadline_at.is_(None), EvaluationRun.deadline_at > now),
+            active_count < EvaluationRun.max_concurrency,
+            valid_grant, runnable_case,
+        ).order_by(EvaluationRun.last_dispatched_at.is_(None).desc(),
+                   EvaluationRun.last_dispatched_at, EvaluationRun.created_at).limit(1)
 
     def _claim_once(self, worker_id, lease_seconds):
         now = self.clock()
         with self.factory.begin() as db:
-            eligible = or_(CaseExecution.state == "PENDING", CaseExecution.lease_expires_at < now)
-            runnable_case = select(CaseExecution.id).where(
-                CaseExecution.run_id == EvaluationRun.id, eligible,
-                or_(CaseExecution.not_before.is_(None), CaseExecution.not_before <= now),
-            ).exists()
-            run_query = select(EvaluationRun).where(
-                EvaluationRun.state.in_(["QUEUED", "RUNNING"]),
-                EvaluationRun.cancellation_requested.is_(False), runnable_case,
-            ).order_by(EvaluationRun.last_dispatched_at.is_(None).desc(),
-                       EvaluationRun.last_dispatched_at, EvaluationRun.created_at).limit(1)
+            eligible = or_(CaseExecution.state == "PENDING",
+                           (CaseExecution.state.in_(["CLAIMED", "RUNNING"])) & (CaseExecution.lease_expires_at < now))
+            run_query = self._runnable_run_query(now)
             if db.bind.dialect.name == "postgresql": run_query = run_query.with_for_update(skip_locked=True)
             run = db.scalar(run_query)
             case = None
@@ -98,17 +128,20 @@ class DatabaseJobDispatcher:
                 grant = db.scalar(select(EvaluationExecutionGrant).where(EvaluationExecutionGrant.run_id == run.id))
                 grant_deadline = grant.deadline_at.replace(tzinfo=timezone.utc) if grant and grant.deadline_at.tzinfo is None else (grant.deadline_at if grant else None)
                 run_deadline = run.deadline_at.replace(tzinfo=timezone.utc) if run.deadline_at and run.deadline_at.tzinfo is None else run.deadline_at
-                if grant and not grant.revoked_at and now < grant_deadline and (not run_deadline or now < run_deadline):
-                    active = db.scalar(select(func.count()).select_from(CaseExecution).where(
-                        CaseExecution.run_id == run.id, CaseExecution.state.in_(["CLAIMED", "RUNNING"]),
-                        or_(CaseExecution.lease_expires_at.is_(None), CaseExecution.lease_expires_at >= now)))
-                    if active < run.execution_policy["max_concurrency"]:
-                        case_query = select(CaseExecution).where(
-                            CaseExecution.run_id == run.id, eligible,
-                            or_(CaseExecution.not_before.is_(None), CaseExecution.not_before <= now),
-                        ).order_by(CaseExecution.ordinal).limit(1)
-                        if db.bind.dialect.name == "postgresql": case_query = case_query.with_for_update(skip_locked=True)
-                        case = db.scalar(case_query)
+                # Recheck under the run lock using a fresh statement snapshot: a
+                # peer may have committed between candidate selection and locking.
+                active = db.scalar(select(func.count()).select_from(CaseExecution).where(
+                    CaseExecution.run_id == run.id, CaseExecution.state.in_(["CLAIMED", "RUNNING"]),
+                    or_(CaseExecution.lease_expires_at.is_(None), CaseExecution.lease_expires_at >= now)))
+                if (active >= run.max_concurrency or not grant or grant.revoked_at or
+                        now >= grant_deadline or (run_deadline and now >= run_deadline)):
+                    return None
+                case_query = select(CaseExecution).where(
+                    CaseExecution.run_id == run.id, eligible,
+                    or_(CaseExecution.not_before.is_(None), CaseExecution.not_before <= now),
+                ).order_by(CaseExecution.ordinal).limit(1)
+                if db.bind.dialect.name == "postgresql": case_query = case_query.with_for_update(skip_locked=True)
+                case = db.scalar(case_query)
             if case is None: return None
             if run.state == "QUEUED": transition_run(run, "RUNNING"); run.started_at = now
             if case.state in {"CLAIMED", "RUNNING"}:
@@ -169,55 +202,17 @@ class EvaluationWorker:
                 execution = ExecutionResult(**work.execution_snapshot)
             else:
                 invoker = self.invokers.get(work.target.invocation_adapter_key) or target_invoker(work.target.invocation_adapter_key)
-                scope = self._quota_scope(work)
-                scopes = self.rate_limits.hierarchy(scope)
-                provider_scope = scopes[0]
                 estimated = int(work.case_input.get("estimated_tokens", work.case_input.get("input_tokens", 10) + work.case_input.get("output_tokens", 5)))
-                admission = self.rate_limits.reserve(scopes, estimated)
-                if not admission.admitted:
-                    return self._delay_for_quota(work, admission.not_before, admission.reason)
-                actual_tokens = None
-                try:
-                    execution = None
-                    for refresh in (False, True):
-                        credential = self.credentials.get(work.target.version_id, force_refresh=refresh)
-                        self._sensitive_values.add(credential.secret)
-                        logical_id = canonical_invocation_id(work.run_id, work.case_id, "TARGET")
-                        correlation_id = str(uuid4())
-                        try:
-                            def invoke(cancel_event, deadline):
-                                context = {"run_id": work.run_id, "case_execution_id": work.case_execution_id,
-                                    "logical_invocation_id": logical_id, "correlation_id": correlation_id,
-                                    "credential": credential.secret, "absolute_deadline": deadline,
-                                    "cancellation_event": cancel_event,
-                                    "credential_metadata": {"source": credential.source, "version": credential.version,
-                                                            "expires_at": credential.expires_at.isoformat()}}
-                                return invoker.invoke(work.target, work.case_input, context)
-                            execution = self._bounded_call(work, invoke, work.execution_policy["case_timeout_seconds"], lease_seconds)
-                            break
-                        except AdapterFailure as exc:
-                            if exc.category != "AUTHENTICATION_FAILURE" or refresh: raise
-                            self.credentials.invalidate(work.target.version_id)
-                    if not isinstance(execution, ExecutionResult):
-                        raise AdapterFailure("INVALID_OUTPUT", "Target adapter returned an invalid execution result")
-                    actual_tokens = execution.input_tokens + execution.output_tokens
-                except FutureTimeout as exc:
-                    raise AdapterFailure("TIMEOUT", "Target invocation exceeded the effective deadline", True) from exc
-                except AdapterFailure as exc:
-                    if exc.category == "RATE_LIMIT":
-                        retry = exc.retry_after_seconds
-                        if retry is None:
-                            attempt = max(1, self._attempt_number(work))
-                            ceiling = min(work.execution_policy["max_backoff_seconds"],
-                                          work.execution_policy["backoff_seconds"] * (2 ** (attempt - 1)))
-                            retry = random.Random(f"throttle:{work.case_execution_id}:{attempt}").uniform(0, ceiling)
-                        self.rate_limits.throttle(provider_scope, retry)
-                        exc.retry_after_seconds = retry
-                    raise
-                finally:
-                    self.rate_limits.release(admission.reservation_id, actual_tokens)
-                self.rate_limits.stable_success(provider_scope)
+                execution = self._provider_call(
+                    work, work.target.invocation_configuration, work.target.version_id, "TARGET", estimated,
+                    work.execution_policy["case_timeout_seconds"], lease_seconds,
+                    lambda context: invoker.invoke(work.target, work.case_input, context),
+                    lambda result: result.input_tokens + result.output_tokens)
+                if not isinstance(execution, ExecutionResult):
+                    raise AdapterFailure("INVALID_OUTPUT", "Target adapter returned an invalid execution result")
                 if not self._checkpoint_execution(work, execution): return False
+        except AdmissionDeferred as exc:
+            return self._delay_for_quota(work, exc.not_before, exc.reason)
         except AdapterFailure as exc:
             return self._finalize_failure(work, exc)
         except Exception:
@@ -228,11 +223,25 @@ class EvaluationWorker:
                     raise AdapterFailure("INVALID_OUTPUT", "Evaluator requires reference material", False)
                 adapter = self.evaluators.get(evaluator["adapter_key"]) or evaluator_adapter(evaluator["adapter_key"])
                 try:
-                    outcome = self._bounded_call(work, lambda _cancel, _deadline: adapter.evaluate(execution, work.reference, evaluator["configuration"]),
-                                                 work.execution_policy["evaluator_timeout_seconds"], lease_seconds)
+                    if getattr(adapter, "provider_backed", False):
+                        config = evaluator["configuration"]
+                        estimated = int(config.get("estimated_tokens", config.get("input_tokens", 5) + config.get("output_tokens", 1)))
+                        outcome = self._provider_call(
+                            work, config, evaluator["id"], f"EVALUATOR:{evaluator['id']}", estimated,
+                            work.execution_policy["evaluator_timeout_seconds"], lease_seconds,
+                            lambda context: adapter.evaluate(execution, work.reference, config, context),
+                            lambda result: result.input_tokens + result.output_tokens)
+                    else:
+                        outcome = self._bounded_call(
+                            work,
+                            lambda _cancel, _deadline: adapter.evaluate(
+                                execution, work.reference, evaluator["configuration"]),
+                            work.execution_policy["evaluator_timeout_seconds"], lease_seconds)
                 except FutureTimeout as exc: raise AdapterFailure("TIMEOUT", "Evaluator exceeded its timeout", True) from exc
                 if not self._checkpoint_result(work, evaluator, outcome, execution): return False
             return self._finalize_success(work, execution, [])
+        except AdmissionDeferred as exc:
+            return self._delay_for_quota(work, exc.not_before, exc.reason, "EVALUATOR")
         except AdapterFailure as exc:
             return self._finalize_failure(work, exc, "EVALUATOR", execution)
         except Exception:
@@ -244,22 +253,73 @@ class EvaluationWorker:
         return run, case
 
     @staticmethod
-    def _quota_scope(work):
-        config = work.target.invocation_configuration
+    def _quota_scope(work, config=None, resource_id=None):
+        config = work.target.invocation_configuration if config is None else config
         return (str(config.get("provider", "fake")), str(config.get("account", "local")),
-                str(config.get("region", "local")), str(config.get("model", work.target.version_id)),
+                str(config.get("region", "local")), str(config.get("model", resource_id or work.target.version_id)),
                 str(config.get("tenant", "studio")), work.run_id)
+
+    def _provider_call(self, work, config, credential_target, stage, estimated_tokens,
+                       timeout_seconds, lease_seconds, invoke, actual_usage):
+        scope = self._quota_scope(work, config, credential_target)
+        scopes, logical_id = self.rate_limits.hierarchy(scope), canonical_invocation_id(work.run_id, work.case_id, stage)
+        provider_scope = scopes[0]
+        stage_deadline = min(self.clock() + timedelta(seconds=timeout_seconds),
+                             work.run_deadline, work.grant_deadline)
+        for refresh in (False, True):
+            admission = self.rate_limits.reserve(scopes, estimated_tokens)
+            if not admission.admitted:
+                raise AdmissionDeferred(admission.not_before, admission.reason)
+            actual_tokens = None
+            try:
+                credential = self.credentials.get(credential_target, force_refresh=refresh)
+                self._sensitive_values.add(credential.secret)
+                correlation_id = str(uuid4())
+                def physical_call(cancel_event, deadline):
+                    context = {"run_id": work.run_id, "case_execution_id": work.case_execution_id,
+                        "logical_invocation_id": logical_id, "correlation_id": correlation_id,
+                        "physical_attempt_id": correlation_id, "credential": credential.secret,
+                        "absolute_deadline": deadline, "cancellation_event": cancel_event,
+                        "credential_metadata": {"source": credential.source, "version": credential.version,
+                                                "expires_at": credential.expires_at.isoformat()}}
+                    result = invoke(context)
+                    expected = ExecutionResult if stage == "TARGET" else EvaluatorOutcome
+                    if not isinstance(result, expected):
+                        raise AdapterFailure("INVALID_OUTPUT", "Provider adapter returned an invalid result", False)
+                    return result
+                result = self._bounded_call(work, physical_call,
+                                            (stage_deadline - self.clock()).total_seconds(), lease_seconds)
+                actual_tokens = actual_usage(result)
+                self.rate_limits.stable_success(provider_scope)
+                return result
+            except AdapterFailure as exc:
+                if exc.category == "AUTHENTICATION_FAILURE" and not refresh:
+                    self.credentials.invalidate(credential_target)
+                    continue
+                if exc.category == "RATE_LIMIT":
+                    retry = exc.retry_after_seconds
+                    if retry is None:
+                        attempt = max(1, self._attempt_number(work))
+                        ceiling = min(work.execution_policy["max_backoff_seconds"],
+                                      work.execution_policy["backoff_seconds"] * (2 ** (attempt - 1)))
+                        retry = random.Random(f"throttle:{work.case_execution_id}:{stage}:{attempt}").uniform(0, ceiling)
+                    self.rate_limits.throttle(provider_scope, retry)
+                    exc.retry_after_seconds = retry
+                raise
+            finally:
+                self.rate_limits.release(admission.reservation_id, actual_tokens)
 
     def _attempt_number(self, work):
         with self.factory() as db:
             attempt = db.get(ExecutionAttempt, work.attempt_id)
             return attempt.number if attempt else 1
 
-    def _delay_for_quota(self, work, not_before, reason):
+    def _delay_for_quota(self, work, not_before, reason, phase=None):
         with self.factory.begin() as db:
             _, case = self._owned(db, work)
             if not self._still_owned(case, work): return False
             attempt = db.get(ExecutionAttempt, work.attempt_id)
+            if phase: attempt.phase = phase
             attempt.state, attempt.error_message, attempt.finished_at = "DELAYED", f"Provider admission delayed: {reason}", self.clock()
             telemetry.increment("evaluation_provider_admission_delays", reason=reason)
             transition_case(case, "RETRYABLE_FAILURE"); transition_case(case, "PENDING")
@@ -272,7 +332,12 @@ class EvaluationWorker:
         authority_deadline = min(work.run_deadline, work.grant_deadline)
         absolute_deadline = min(authority_deadline, call_deadline)
         deadline_category = "DEADLINE_EXCEEDED" if authority_deadline <= call_deadline else "TIMEOUT"
-        future = self.call_pool.submit(call, cancel_event, absolute_deadline)
+        def guarded_call():
+            # A queued invocation must not start after its waiter has abandoned it.
+            if cancel_event.is_set() or self.clock() >= absolute_deadline:
+                raise AdapterFailure(deadline_category, "Invocation expired before dispatch", False)
+            return call(cancel_event, absolute_deadline)
+        future = self.call_pool.submit(guarded_call)
         heartbeat_interval = max(.1, min(lease_seconds / 3, 1.0))
         try:
             while True:
@@ -285,7 +350,13 @@ class EvaluationWorker:
                     except Exception:
                         pass
                     raise AdapterFailure(deadline_category, "Effective invocation deadline reached", deadline_category == "TIMEOUT")
-                try: return future.result(timeout=min(remaining, heartbeat_interval))
+                try:
+                    result = future.result(timeout=min(remaining, heartbeat_interval))
+                    if self.clock() >= absolute_deadline:
+                        raise AdapterFailure(deadline_category, "Effective invocation deadline reached", False)
+                    if not self.heartbeat(work, lease_seconds, absolute_deadline):
+                        raise AdapterFailure("CANCELLED", "Execution authority ended during the active call", False)
+                    return result
                 except FutureTimeout:
                     if self.clock() >= absolute_deadline:
                         cancel_event.set()
@@ -447,14 +518,15 @@ class EvaluationWorker:
             run.cancelled_cases += result.rowcount
 
     def _finish_if_ready(self, db, run, now):
-        active = db.scalar(select(func.count()).select_from(CaseExecution).where(
-            CaseExecution.run_id == run.id,
-            CaseExecution.state.in_(["PENDING", "CLAIMED", "RUNNING", "RETRYABLE_FAILURE"])))
-        if active: return
-        terminal = db.scalar(select(func.count()).select_from(CaseExecution).where(CaseExecution.run_id == run.id))
+        terminal = run.completed_cases + run.failed_cases + run.cancelled_cases
+        if terminal != run.total_cases: return
+        # One final integrity query is allowed when counters first declare readiness.
+        accounted_terminal = db.scalar(select(func.count()).select_from(CaseExecution).where(
+            CaseExecution.run_id == run.id, CaseExecution.accounting_applied.is_(True),
+            CaseExecution.state.in_(["COMPLETED", "TERMINAL_FAILURE", "CANCELLED"])))
+        if accounted_terminal != run.total_cases: return
         if run.state == "CANCELLING": transition_run(run, "CANCELLED")
         else:
-            if terminal != run.total_cases: return
             target = "COMPLETED" if run.completed_cases == terminal else "PARTIAL" if run.completed_cases else "FAILED"
             transition_run(run, target)
             self._aggregate(db, run)
@@ -474,6 +546,7 @@ class EvaluationWorker:
 
     def _aggregate(self, db, run, cases=None):
         db.execute(delete(RunMetric).where(RunMetric.run_id == run.id))
+        db.execute(delete(QualityObservation).where(QualityObservation.run_id == run.id))
         result_rows = db.execute(select(EvaluationResult.metric_key, func.avg(EvaluationResult.score), func.count()).join(
             CaseExecution, EvaluationResult.case_execution_id == CaseExecution.id).where(
             CaseExecution.run_id == run.id).group_by(EvaluationResult.metric_key)).all()
@@ -569,48 +642,104 @@ class EvaluationReconciler:
                 return True
             if revoked and run.state not in {"CANCELLING", "COMPLETED", "PARTIAL", "FAILED"}:
                 transition_run(run, "CANCELLING"); run.cancellation_requested = True; reasons.append("GRANT_REVOKED")
-            case_query = select(CaseExecution).where(
-                CaseExecution.run_id == run.id,
-                or_(CaseExecution.accounting_applied.is_(False),
-                    CaseExecution.state == "PENDING",
-                    CaseExecution.lease_expires_at <= now),
-            ).order_by(CaseExecution.ordinal).limit(200)
-            if db.bind.dialect.name == "postgresql": case_query = case_query.with_for_update(skip_locked=True)
-            cases = db.scalars(case_query).all()
-            for case in cases:
-                if case.state == "PENDING" and run.state == "CANCELLING": transition_case(case, "CANCELLED"); case.completed_at = now
-                if case.state == "CANCELLED" and not case.accounting_applied:
-                    EvaluationWorker._apply_accounting(run, case, None, "CANCELLED"); reasons.append("CANCELLED_CASE_ACCOUNTED")
-                elif case.state in {"CLAIMED", "RUNNING"} and case.lease_expires_at and _aware(case.lease_expires_at) < now and run.state == "CANCELLING":
-                    attempt = db.scalar(select(ExecutionAttempt).where(ExecutionAttempt.case_execution_id == case.id,
-                        ExecutionAttempt.fencing_token == case.fencing_token))
+            cancellation_due = run.state == "CANCELLING" or run.cancellation_requested or revoked
+
+            def locked_page(*criteria):
+                query = select(CaseExecution).where(CaseExecution.run_id == run.id, *criteria).order_by(
+                    CaseExecution.ordinal).limit(200)
+                if db.bind.dialect.name == "postgresql": query = query.with_for_update(skip_locked=True)
+                return db.scalars(query).all()
+
+            if cancellation_due or deadline_exceeded:
+                for case in locked_page(CaseExecution.state == "PENDING"):
+                    if cancellation_due:
+                        transition_case(case, "CANCELLED"); case.error_category = "CANCELLED"
+                        case.error_message = "Execution authority revoked or cancellation requested"
+                        terminal_state, reason = "CANCELLED", "CANCELLATION_PENDING"
+                    else:
+                        transition_case(case, "TERMINAL_FAILURE"); case.error_category = "DEADLINE_EXCEEDED"
+                        case.error_message = "Run deadline exceeded"
+                        terminal_state, reason = "TERMINAL_FAILURE", "DEADLINE_PENDING"
+                    case.completed_at = now
+                    EvaluationWorker._apply_accounting(run, case, None, terminal_state); reasons.append(reason)
+
+            for case in locked_page(CaseExecution.state.in_(["CLAIMED", "RUNNING"]),
+                                    CaseExecution.lease_expires_at <= now):
+                attempt = db.scalar(select(ExecutionAttempt).where(
+                    ExecutionAttempt.case_execution_id == case.id,
+                    ExecutionAttempt.fencing_token == case.fencing_token))
+                if cancellation_due:
                     if attempt and attempt.state == "RUNNING":
                         attempt.state, attempt.failure_category, attempt.finished_at = "CANCELLED", "CANCELLED", now
-                    transition_case(case, "CANCELLED"); case.completed_at = now
-                    case.lease_owner = case.lease_expires_at = case.fencing_token = None
-                    EvaluationWorker._apply_accounting(run, case, None, "CANCELLED"); reasons.append("EXPIRED_CANCELLED_LEASE")
-                elif deadline_exceeded and case.state == "PENDING":
+                    transition_case(case, "CANCELLED"); case.error_category = "CANCELLED"
+                    case.error_message = "Execution authority revoked or cancellation requested"; case.completed_at = now
+                    EvaluationWorker._apply_accounting(run, case, None, "CANCELLED")
+                    reasons.append("EXPIRED_CANCELLED_LEASE")
+                elif deadline_exceeded:
+                    if attempt and attempt.state == "RUNNING":
+                        attempt.state, attempt.failure_category, attempt.finished_at = "FAILED", "DEADLINE_EXCEEDED", now
+                    if case.state == "CLAIMED": transition_case(case, "PENDING")
                     transition_case(case, "TERMINAL_FAILURE"); case.error_category = "DEADLINE_EXCEEDED"
                     case.error_message = "Run deadline exceeded"; case.completed_at = now
-                    EvaluationWorker._apply_accounting(run, case, None, "TERMINAL_FAILURE"); reasons.append("DEADLINE_PENDING")
-                elif deadline_exceeded and case.state in {"CLAIMED", "RUNNING"} and case.lease_expires_at and _aware(case.lease_expires_at) < now:
-                    transition_case(case, "TERMINAL_FAILURE"); case.error_category = "DEADLINE_EXCEEDED"
-                    case.error_message = "Run deadline exceeded"; case.completed_at = now
-                    case.lease_owner = case.lease_expires_at = case.fencing_token = None
-                    EvaluationWorker._apply_accounting(run, case, None, "TERMINAL_FAILURE"); reasons.append("DEADLINE_EXPIRED_LEASE")
-                elif case.state in {"COMPLETED", "TERMINAL_FAILURE"} and not case.accounting_applied:
-                    snapshot = ExecutionResult(**case.execution_snapshot) if case.execution_snapshot else None
-                    EvaluationWorker._apply_accounting(run, case, snapshot, case.state); reasons.append("COUNTER_BACKFILL")
+                    EvaluationWorker._apply_accounting(run, case, None, "TERMINAL_FAILURE")
+                    reasons.append("DEADLINE_EXPIRED_LEASE")
+                else:
+                    if attempt and attempt.state == "RUNNING":
+                        attempt.state, attempt.failure_category, attempt.retryable = "FAILED", "INFRASTRUCTURE_FAILURE", True
+                        attempt.error_message, attempt.finished_at = "Worker lease expired", now
+                    if case.state == "RUNNING": transition_case(case, "RETRYABLE_FAILURE")
+                    transition_case(case, "PENDING")
+                    case.not_before = now; reasons.append("EXPIRED_LEASE_RECOVERED")
+                case.lease_owner = case.lease_expires_at = case.fencing_token = None
+
+            accounting_repaired = False
+            for case in locked_page(CaseExecution.state.in_(["COMPLETED", "TERMINAL_FAILURE", "CANCELLED"]),
+                                    CaseExecution.accounting_applied.is_(False)):
+                snapshot = ExecutionResult(**case.execution_snapshot) if case.execution_snapshot else None
+                EvaluationWorker._apply_accounting(run, case, snapshot, case.state)
+                accounting_repaired = True; reasons.append("COUNTER_BACKFILL")
+
+            # Withdraw obsolete evidence immediately, including between repair pages.
+            # Missing metrics also persist the need to rebuild after a restart.
+            if accounting_repaired:
+                db.execute(delete(RunMetric).where(RunMetric.run_id == run.id))
+                db.execute(delete(QualityObservation).where(QualityObservation.run_id == run.id))
+
+            pending_repair = False
+            if cancellation_due or deadline_exceeded:
+                pending_repair = bool(db.scalar(select(CaseExecution.id).where(
+                    CaseExecution.run_id == run.id, CaseExecution.state == "PENDING").limit(1)))
+            expired_repair = bool(db.scalar(select(CaseExecution.id).where(
+                CaseExecution.run_id == run.id, CaseExecution.state.in_(["CLAIMED", "RUNNING"]),
+                CaseExecution.lease_expires_at <= now).limit(1)))
+            accounting_repair = bool(db.scalar(select(CaseExecution.id).where(
+                CaseExecution.run_id == run.id,
+                CaseExecution.state.in_(["COMPLETED", "TERMINAL_FAILURE", "CANCELLED"]),
+                CaseExecution.accounting_applied.is_(False)).limit(1)))
+            repairs_remain = pending_repair or expired_repair or accounting_repair
+
             helper = EvaluationWorker(self.factory, clock=self.clock)
-            if run.state in {"RUNNING", "QUEUED", "CANCELLING"}:
-                helper._finish_if_ready(db, run, now)
-            has_metrics = db.scalar(select(func.count()).select_from(RunMetric).where(RunMetric.run_id == run.id))
-            if run.state in {"COMPLETED", "PARTIAL", "FAILED"} and not has_metrics:
-                helper._aggregate(db, run); reasons.append("MISSING_AGGREGATES")
+            if not repairs_remain and run.state in {"RUNNING", "QUEUED", "CANCELLING"}:
+                # Revocation may move a run to CANCELLING before all source rows were
+                # materialized. Once every materialized case is repaired there is no
+                # remaining work to own, and the absent tail is cancelled logically.
+                if (run.state == "CANCELLING" and run.materialized_cases < run.total_cases and
+                        run.completed_cases + run.failed_cases + run.cancelled_cases == run.materialized_cases):
+                    run.cancelled_cases += run.total_cases - run.materialized_cases
+                    transition_run(run, "CANCELLED"); run.finished_at = now
+                    reasons.append("UNMATERIALIZED_CASES_CANCELLED")
+                else:
+                    helper._finish_if_ready(db, run, now)
+            has_metrics = db.scalar(select(RunMetric.id).where(RunMetric.run_id == run.id).limit(1))
+            if not repairs_remain and run.state in {"COMPLETED", "PARTIAL", "FAILED"} and (accounting_repaired or not has_metrics):
+                repaired_state = "COMPLETED" if run.completed_cases == run.total_cases else "PARTIAL" if run.completed_cases else "FAILED"
+                if run.state != repaired_state:
+                    run.state = repaired_state; reasons.append("TERMINAL_STATE_REPAIRED")
+                helper._aggregate(db, run); reasons.append("AGGREGATES_REBUILT" if accounting_repaired else "MISSING_AGGREGATES")
             run.last_reconciled_at = now
             next_lease = db.scalar(select(func.min(CaseExecution.lease_expires_at)).where(
                 CaseExecution.run_id == run.id, CaseExecution.state.in_(["CLAIMED", "RUNNING"])))
-            run.next_reconcile_at = min([item for item in (next_lease, run.deadline_at,
+            run.next_reconcile_at = now if repairs_remain else min([item for item in (next_lease, run.deadline_at,
                                         now + timedelta(seconds=30)) if item], key=_aware)
             domain.audit(db, Principal("worker"), "evaluation.run.reconciled", run,
                          agent_id=run.agent_id, classification=run.classification,

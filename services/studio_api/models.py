@@ -242,6 +242,7 @@ class EvaluationRun(Record, Base):
     baseline_run_id: Mapped[str | None] = mapped_column(ForeignKey("evaluation_runs.id"), nullable=True)
     state: Mapped[str] = mapped_column(String(20), default="QUEUED", index=True)
     execution_policy: Mapped[dict] = mapped_column(JSON)
+    max_concurrency: Mapped[int] = mapped_column(Integer, default=4)
     invocation_adapter_key: Mapped[str] = mapped_column(String(100))
     invocation_configuration: Mapped[dict] = mapped_column(JSON)
     snapshot_hash: Mapped[str] = mapped_column(String(64))

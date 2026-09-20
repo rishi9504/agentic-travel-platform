@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import event, func, select
 
 from services.studio_api import evaluation_domain as evaluation
-from services.studio_api.evaluation_adapters import AdapterFailure, ExecutionResult
+from services.studio_api.evaluation_adapters import AdapterFailure, ExecutionResult, evaluator_adapter
 from services.studio_api.evaluation_runtime import (InMemoryRateLimitCoordinator, PostgresDatasetCaseSource,
                                                     Quota, RotatingFakeCredentialProvider, RunMaterializer)
 from services.studio_api.evaluation_worker import DatabaseJobDispatcher, EvaluationWorker
@@ -149,40 +149,54 @@ def test_incremental_accounting_matches_terminal_cases(client, factory, version)
             CaseExecution.run_id == run["id"], CaseExecution.accounting_applied.is_(True))) == 2
 
 
-def test_substantial_run_completion_has_bounded_statement_count(client, factory, version):
-    dv, sv = _large_assets(client, "bounded-accounting", 180); freeze(client, version)
+@pytest.mark.parametrize("size", [20, 180, 500])
+def test_substantial_run_completion_has_bounded_statement_count(client, factory, version, size):
+    dv, sv = _large_assets(client, "bounded-accounting", size); freeze(client, version)
     policy = {**evaluation.DEFAULT_POLICY, "materialization_batch_size": 500}
     run = submit_run(client, version["id"], dv, sv, key="bounded-accounting", policy=policy).json()
     assert RunMaterializer(factory).materialize_one()
+    work = DatabaseJobDispatcher(factory).claim("bounded")
+    execution = ExecutionResult(output=work.case_input["fixture_output"])
+    outcomes = [(item, evaluator_adapter(item["adapter_key"]).evaluate(
+        execution, work.reference, item["configuration"])) for item in work.evaluators]
     statements = []
     bind = factory.kw["bind"]
     def record(_connection, _cursor, statement, _parameters, _context, _many):
         statements.append(statement)
     event.listen(bind, "before_cursor_execute", record)
     try:
-        assert EvaluationWorker(factory).process_one("bounded")
+        assert EvaluationWorker(factory)._finalize_success(work, execution, outcomes)
     finally:
         event.remove(bind, "before_cursor_execute", record)
     with factory() as db:
         stored = db.get(EvaluationRun, run["id"])
         assert stored.completed_cases == 1 and stored.state == "RUNNING"
-    # Completion uses counters and COUNT/aggregate queries; statement count does not
-    # grow with the 180 already materialized case rows.
-    assert len(statements) < 35
+    # A non-final completion uses only transactional counters. It does not count or
+    # scan the remaining case rows at any of the tested dataset sizes.
+    normalized = [statement.lower().replace("\n", " ") for statement in statements]
+    assert not any("count(" in statement and "case_executions" in statement for statement in normalized)
+    # Reject any broad read, not just COUNT: normal completion may access a case
+    # only through its primary key, independently of the materialized run size.
+    case_reads = [sql for sql in normalized if sql.lstrip().startswith("select") and
+                  "from case_executions" in sql]
+    assert case_reads and all("where case_executions.id =" in sql for sql in case_reads)
+    assert len(statements) < 20
 
 
 def test_effective_run_deadline_cancels_active_call_and_fences_evidence(client, factory, version):
     _, dv, _, sv = assets(client, suffix="-deadline"); freeze(client, version)
     run = submit_run(client, version["id"], dv, sv, key="deadline").json()
+    clock = [datetime.now(timezone.utc)]
     with factory.begin() as db:
         stored = db.get(EvaluationRun, run["id"])
-        stored.deadline_at = datetime.now(timezone.utc) + timedelta(milliseconds=500)
-    worker = EvaluationWorker(factory)
-    # Materialization happens during claim, so inject delay into the first immutable source case.
-    from services.studio_api.models import EvaluationCase
-    with factory.begin() as db:
-        source = db.scalar(select(EvaluationCase).where(EvaluationCase.dataset_version_id == dv["id"]).order_by(EvaluationCase.ordinal))
-        source.input = {**source.input, "cooperative_delay_seconds": 1}
+        stored.deadline_at = clock[0] + timedelta(milliseconds=500)
+    class DeadlineTarget:
+        def invoke(self, target, case_input, context):
+            clock[0] += timedelta(seconds=1)
+            assert context["cancellation_event"].wait(5)
+            raise AdapterFailure("CANCELLED", "transport stopped at deadline", False)
+    worker = EvaluationWorker(factory, clock=lambda: clock[0],
+                              invokers={"fake.agent_version.v1": DeadlineTarget()})
     assert worker.process_one("deadline-worker")
     with factory() as db:
         case = db.scalar(select(CaseExecution).where(CaseExecution.run_id == run["id"]).order_by(CaseExecution.ordinal))
@@ -218,15 +232,18 @@ def test_revocation_during_call_cooperatively_stops_and_cancels_run(client, fact
 def test_noncooperative_transport_is_bounded_and_late_result_is_discarded(client, factory, version):
     _, dv, _, sv = assets(client, suffix="-late-call"); freeze(client, version)
     run = submit_run(client, version["id"], dv, sv, key="late-call").json()
+    clock = [datetime.now(timezone.utc)]
     with factory.begin() as db:
-        db.get(EvaluationRun, run["id"]).deadline_at = datetime.now(timezone.utc) + timedelta(milliseconds=500)
+        db.get(EvaluationRun, run["id"]).deadline_at = clock[0] + timedelta(milliseconds=500)
 
     class NonCooperativeTarget:
         def invoke(self, target, case_input, context):
+            clock[0] += timedelta(seconds=1)
             time.sleep(1)
             return ExecutionResult(output=case_input["fixture_output"])
 
-    worker = EvaluationWorker(factory, invokers={"fake.agent_version.v1": NonCooperativeTarget()})
+    worker = EvaluationWorker(factory, clock=lambda: clock[0],
+                              invokers={"fake.agent_version.v1": NonCooperativeTarget()})
     assert worker.call_pool._max_workers == 32
     assert worker.process_one("late-worker")
     time.sleep(.4)

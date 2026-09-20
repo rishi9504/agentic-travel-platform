@@ -17,8 +17,8 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 |---|---|---|---|
 | 004 | [`codex/004-evaluation-platform.md`](../../codex/004-evaluation-platform.md) | [`004-evaluation-platform.md`](004-evaluation-platform.md) | Implemented |
 | 004.1 | [`codex/004.1-evaluation-correctness-and-scale-hardening.md`](../../codex/004.1-evaluation-correctness-and-scale-hardening.md) | [`004.1-evaluation-correctness-and-scale-hardening.md`](004.1-evaluation-correctness-and-scale-hardening.md) | Implemented; distributed gaps closed by 004.2 |
-| 004.2 | [`codex/004.2-evaluation-distributed-correctness-closure.md`](../../codex/004.2-evaluation-distributed-correctness-closure.md) | [`004.2-evaluation-distributed-correctness-closure.md`](004.2-evaluation-distributed-correctness-closure.md) | Implemented; conditionally accepted after adversarial review |
-| 004.3 | [`codex/004.3-evaluation-closure-verification.md`](../../codex/004.3-evaluation-closure-verification.md) | [`004.3-evaluation-closure-verification.md`](004.3-evaluation-closure-verification.md) | Ready for implementation |
+| 004.2 | [`codex/004.2-evaluation-distributed-correctness-closure.md`](../../codex/004.2-evaluation-distributed-correctness-closure.md) | [`004.2-evaluation-distributed-correctness-closure.md`](004.2-evaluation-distributed-correctness-closure.md) | Implemented; remaining review findings closed by 004.3 |
+| 004.3 | [`codex/004.3-evaluation-closure-verification.md`](../../codex/004.3-evaluation-closure-verification.md) | [`004.3-evaluation-closure-verification.md`](004.3-evaluation-closure-verification.md) | Implemented and locally verified on SQLite/PostgreSQL; frontend and Compose checks passed |
 
 ## Required sections for future design notes
 

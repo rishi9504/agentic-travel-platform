@@ -15,17 +15,18 @@ trade-offs and known limitations.
 | 003.5 | DONE | Studio Developer Console, Swagger Bearer auth ergonomics and local demo identities |
 | 004 | DONE | Evaluation Platform with immutable evidence, deterministic workers and Studio UI |
 | 004.1 | DONE | Evaluation correctness, durable credentials, large datasets and provider throttling |
-| 004.2 | CONDITIONALLY ACCEPTED | Distributed mechanisms implemented; adversarial review found remaining admission, fairness, repair and complexity gaps |
-| 004.3 | **NEXT** | Verify every provider call, remove scheduler/repair head-of-line blocking and make completion truly incremental |
+| 004.2 | DONE | Distributed mechanisms implemented; remaining adversarial review findings closed by 004.3 |
+| 004.3 | DONE | Physical-call admission, evaluator contracts, runnable scheduling, incremental completion and repair verified locally on SQLite and PostgreSQL |
 | 005 | PLANNED | Promotion policies and hidden certification |
 | 006 | PLANNED | Super Agent runtime |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 
 ## Next task
 
-Run Task 004.3 next. Task 005 must not consume evaluation evidence until the remaining
-physical-call admission, external-evaluator deadline, scheduler, completion-complexity,
-repair-batching and stale-materializer tests pass.
+Task 005 is next. Task 004.3's physical-call admission, external-evaluator deadline,
+scheduler, completion-complexity, repair-batching and stale-materializer checks pass.
+See the [validation record](../docs/design/004.3-evaluation-closure-verification.md).
+Task 005 has not been implemented by this closure work.
 
 ## Important
 

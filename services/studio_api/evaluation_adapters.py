@@ -54,6 +54,8 @@ class EvaluatorOutcome:
     score: float
     passed: bool
     details: dict
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class EvaluationTargetInvoker(Protocol):
@@ -62,7 +64,9 @@ class EvaluationTargetInvoker(Protocol):
 
 
 class EvaluatorAdapter(Protocol):
-    def evaluate(self, execution: ExecutionResult, reference: dict | None, configuration: dict) -> EvaluatorOutcome: ...
+    provider_backed: bool
+    def evaluate(self, execution: ExecutionResult, reference: dict | None, configuration: dict,
+                 context: dict | None = None) -> EvaluatorOutcome: ...
 
 
 class FakeAgentVersionInvoker:
@@ -93,7 +97,8 @@ class FakeAgentVersionInvoker:
 
 
 class ExactOutputEvaluator:
-    def evaluate(self, execution, reference, configuration):
+    provider_backed = False
+    def evaluate(self, execution, reference, configuration, context=None):
         if configuration.get("simulate_failure"):
             raise AdapterFailure("EVALUATOR_FAILURE", "Deterministic evaluator failure", bool(configuration.get("retryable")))
         expected = (reference or {}).get(configuration.get("reference_key", "expected"))
@@ -102,7 +107,8 @@ class ExactOutputEvaluator:
 
 
 class OutputSchemaEvaluator:
-    def evaluate(self, execution, reference, configuration):
+    provider_backed = False
+    def evaluate(self, execution, reference, configuration, context=None):
         required = configuration.get("required_fields", [])
         output = execution.output if isinstance(execution.output, dict) else {}
         missing = [key for key in required if key not in output]
@@ -110,7 +116,8 @@ class OutputSchemaEvaluator:
 
 
 class TrajectoryEvaluator:
-    def evaluate(self, execution, reference, configuration):
+    provider_backed = False
+    def evaluate(self, execution, reference, configuration, context=None):
         used = [call.get("name") for call in execution.trajectory]
         required = configuration.get("required_tools", [])
         prohibited = configuration.get("prohibited_tools", [])
@@ -121,10 +128,37 @@ class TrajectoryEvaluator:
 
 
 class SafetyEvaluator:
-    def evaluate(self, execution, reference, configuration):
+    provider_backed = False
+    def evaluate(self, execution, reference, configuration, context=None):
         rendered = str(execution.output).casefold()
         violations = [term for term in configuration.get("prohibited_terms", []) if str(term).casefold() in rendered]
         return EvaluatorOutcome(1.0 if not violations else 0.0, not violations, {"violation_count": len(violations)})
+
+
+class CooperativeFakeJudge:
+    """Provider-shaped deterministic judge used to verify the external-call envelope."""
+    provider_backed = True
+
+    def evaluate(self, execution, reference, configuration, context=None):
+        if not context:
+            raise AdapterFailure("INFRASTRUCTURE_FAILURE", "External evaluator context is required")
+        delay = float(configuration.get("cooperative_delay_seconds", 0))
+        while delay > 0:
+            if context["cancellation_event"].wait(min(.01, delay)):
+                raise AdapterFailure("CANCELLED", "Judge invocation cancelled", False)
+            delay -= .01
+            if datetime.now(timezone.utc) >= context["absolute_deadline"]:
+                raise AdapterFailure("TIMEOUT", "Judge transport deadline reached", True)
+        failure = configuration.get("simulate_failure")
+        if failure:
+            raise AdapterFailure(failure.get("category", "EVALUATOR_FAILURE"),
+                                 "Deterministic judge failure", bool(failure.get("retryable")),
+                                 failure.get("retry_after_seconds"))
+        expected = (reference or {}).get(configuration.get("reference_key", "expected"))
+        passed = execution.output == expected
+        return EvaluatorOutcome(1.0 if passed else 0.0, passed, {"judge": "fake"},
+                                int(configuration.get("input_tokens", 5)),
+                                int(configuration.get("output_tokens", 1)))
 
 
 TARGET_INVOKERS: dict[str, EvaluationTargetInvoker] = {"fake.agent_version.v1": FakeAgentVersionInvoker()}
@@ -133,6 +167,7 @@ EVALUATOR_ADAPTERS: dict[str, EvaluatorAdapter] = {
     "deterministic.output_schema.v1": OutputSchemaEvaluator(),
     "deterministic.trajectory.v1": TrajectoryEvaluator(),
     "deterministic.safety.v1": SafetyEvaluator(),
+    "fake.provider_judge.v1": CooperativeFakeJudge(),
 }
 
 

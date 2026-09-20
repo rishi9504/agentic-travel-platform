@@ -203,7 +203,8 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
     now = datetime.now(timezone.utc)
     run = EvaluationRun(target_type="AGENT_VERSION", target_version_id=target.id, agent_id=target.agent_id,
         dataset_version_id=dataset_version.id, suite_version_id=suite_version.id, baseline_run_id=baseline_run_id,
-        execution_policy=policy, invocation_adapter_key=invocation_adapter_key, invocation_configuration=invocation_configuration,
+        execution_policy=policy, max_concurrency=policy["max_concurrency"],
+        invocation_adapter_key=invocation_adapter_key, invocation_configuration=invocation_configuration,
         snapshot_hash=canonical_hash(snapshot), submitted_by=actor.name, idempotency_key=idempotency_key,
         request_fingerprint=request_fingerprint, classification=classification, total_cases=dataset_version.case_count,
         state="MATERIALIZING", deadline_at=now + timedelta(seconds=policy["run_timeout_seconds"]),
