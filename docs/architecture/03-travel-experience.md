@@ -1,5 +1,7 @@
 # Travel Experience — Product Plane
 
+**Status:** Proposed Task 007 product architecture; these services and live integrations are not implemented at this baseline.
+
 The product continues helping after trip planning is complete.
 
 ```mermaid

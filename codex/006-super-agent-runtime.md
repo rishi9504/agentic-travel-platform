@@ -57,3 +57,13 @@ Run all existing tests, PostgreSQL integration tests, and migration checks. Keep
 ## Non-goals
 
 Do not implement the full travel UI, HITL operations console, booking/payment execution, or production AWS deployment in this task.
+
+## Learning and design prerequisite
+
+Before implementation, harden the runtime design against the completed 005 release/binding
+contracts and create its same-numbered companion design note. Read the
+[learning contract](../docs/learning-documentation-contract.md) and
+[runtime pattern chapter](../docs/system-design-agent-mapping/12-agentic-runtime-travel-patterns/README.md).
+Explain each chosen agentic pattern, alternatives, benefit, bounded failure behavior,
+actual node/adapter symbols and enforcing tests. Update the learning chapter after code;
+do not implement every discussed agentic pattern merely because it appears in the table.

@@ -116,3 +116,71 @@ For every new component, work through:
 
 There is no universally best architecture. There is only an architecture whose
 trade-offs fit its current constraints and whose boundaries permit safe evolution.
+
+## Follow one version through the promotion design
+
+Consider TripPlanner v17. Its manifest freezes when submitted. Task 004 evaluates that
+exact version against published data and evaluator versions. A quality observation
+records what happened, but has no authority to publish an agent.
+
+Task 005 will ask whether those observations meet the chosen policy. The result is
+reproducible because policy and evidence identities are explicit. Independent approval
+answers a different question: whether an authorized person permits this transition.
+Certification records the assertion and its limited validity. These are proposed
+extensions to the implemented evidence and approval foundations.
+
+Now suppose a worker repair changes a metric between assessment and approval.
+A passing screen cannot be trusted indefinitely. Approval must verify the current evidence
+fingerprint, policy and permissions in a transaction. This is the same stale-check problem
+seen in inventory allocation, financial limits and access revocation.
+
+## Same artifact does not mean same execution context
+
+The staging agent may use a sandbox ticket backend while production uses a real queue.
+The artifact is identical; the dependencies and permitted effects are different.
+A versioned binding makes that difference visible. Some retrieval bindings can safely
+share authorized production read-only data; others require sanitized snapshots. The
+goal is an explicit assurance contract rather than mechanically duplicating every index.
+
+Studio and runtime also have different release schedules. Pin their deployments explicitly.
+To introduce a new manifest schema, deploy a runtime that reads both old and new forms
+before enabling Studio to emit the new form. Only retire old support after migration.
+This is expand–migrate–contract applied to an agent platform.
+
+## Readiness and customer exposure are separate
+
+A production candidate can be deployed with zero customer exposure while constrained
+checks run. The release controller records observed readiness; the traffic record decides
+which eligible version receives requests. If communication fails, persistent intent and
+fenced callbacks let a controller retry without accepting obsolete results.
+
+A rollback is a new decision to activate a previous exact release, not an edit to history.
+It must still be compatible and eligible today. The current registry's unique descriptor
+constraint makes activation history a concrete schema problem, not just an arrow labeled
+"rollback" in a diagram.
+
+Task 005.2 models this locally. Actual cloud rollout and Task 006 runtime enforcement are
+later implementations; a database field cannot by itself stop a remote service.
+
+## Use a model where uncertain language requires it
+
+For the live travel companion, route progress and detour distance are deterministic state.
+A model can interpret preferences and explain a recommendation. Frequent GPS updates
+should reduce into meaningful events before consuming model calls. This combines familiar
+event processing with bounded agent orchestration.
+
+A supervisor, specialist agents and reflection loops are tools with costs. Start by
+identifying the work each one adds. Prefer a direct tool for exact operations, a workflow
+for known sequences, and model planning when results determine the next action.
+Evaluate the chosen path and its failures before adding more autonomous components.
+
+## A practical study session
+
+Read one chapter, then open its code and test references. Before executing a test, predict
+the database state after a crash or rejected action. Explain one alternative design and
+why it would be better under different constraints. After Codex implements a new task,
+compare actual behavior with the proposal and update that chapter.
+
+For example, ask: "Does this fence stop a second ticket, or only a second evidence row?"
+If you can identify the downstream enforcement boundary, you understand the mechanism.
+If the answer is only "we used idempotency," return to the call path and test.

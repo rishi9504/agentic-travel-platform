@@ -1,5 +1,7 @@
 # Promotion and Environments
 
+**Status:** The lifecycle below describes existing approval foundations. Tasks 005–005.2 specify policy certification and separate environment release/traffic records. Until implemented, those are design targets. See ../design/005.2-environment-release-rollout-rollback.md for the migration rationale.
+
 Logical lifecycle:
 
 ```text

@@ -1,5 +1,7 @@
 # Super Agent — Runtime Plane
 
+**Status:** Target architecture for Task 006; runtime execution is not implemented at this documentation baseline. Learn the pattern choices in chapter 12 of the system design mapping.
+
 ```mermaid
 flowchart TB
     U[User Request] --> RP[Request Processing]

@@ -31,9 +31,10 @@ Publishing creates a deliberate boundary between configuration and serving.
 
 ## Trade-off
 
-The registry becomes an eventually consistent read model. Publication and
-retirement must therefore be idempotent and observable. The extra model is justified
-because it isolates production serving from governance activity.
+The registry adds a publication/read-model boundary. Its current SQL implementation
+updates transactionally; eventual consistency becomes relevant if we later replicate or
+cache it for serving. Publication and retirement must be idempotent and observable.
+Logical separation alone does not give independent failure domains.
 
 ## Where this pattern appears elsewhere
 
@@ -46,3 +47,20 @@ because it isolates production serving from governance activity.
 
 State the different availability and latency goals first. Then explain why runtime
 has a small, stable dependency surface and how configuration reaches it safely.
+
+## Current code and learning drill
+
+**Status:** Implemented Studio and registry foundations; runtime separation is a target contract until Task 006.
+
+Read [registry.py](../../../services/studio_api/registry.py), especially publish and SqlCapabilitySearch.search.
+Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_manifest_registry.py).
+
+**Exercise:** Trace a publication transaction and then a registry query. Which fields come from immutable manifest data? Which authoring changes can reach an ACTIVE entry?
+
+**Expected reasoning:** The current registry is a SQL projection in the same database and publication is transactional. Runtime replication/caching could introduce eventual consistency later. Splitting logical planes alone does not remove the database as a shared failure domain.
+
+**Alternative and evolution:** A single application is simpler for a prototype. Separate serving deployment/caches when measured authoring outages or query contention threaten serving objectives.
+
+After changing this component, record the exact new test names and the observed result here.
+
+Existing test to inspect: `test_supersession_preserves_history_and_one_active_entry`. This documentation update did not rerun it.

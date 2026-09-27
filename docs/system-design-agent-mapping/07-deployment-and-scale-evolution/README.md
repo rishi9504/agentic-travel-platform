@@ -52,3 +52,18 @@ co-located services with explicit boundaries.
 Present the initial design, the measured trigger and the next design. Interviewers
 care more about a credible evolution path than an architecture containing every
 distributed-systems component on day one.
+
+## Current code and learning drill
+
+**Status:** Local Compose deployment exists; cloud hosting paths are proposals.
+
+Read [compose.yaml](../../../compose.yaml), especially studio_api, PostgreSQL and evaluation worker service definitions.
+Inspect the relevant scenarios in [verification source](../../../.github/workflows/ci.yml).
+
+**Exercise:** Map public ingress, private container ports and shared host resources. Explain whether different ports isolate CPU, memory or credentials.
+
+**Expected reasoning:** Ports distinguish listeners; they do not create security or resource isolation. A reverse proxy can route domains/paths while internal ports remain private. One host remains one failure domain.
+
+**Alternative and evolution:** Dedicated hosts or managed services improve isolation but add cost and operations. Evolve based on database contention, queue delay, availability objectives and independently scaled workload demand; old chat price estimates are not current quotes.
+
+After changing this component, record the exact new test names and the observed result here.

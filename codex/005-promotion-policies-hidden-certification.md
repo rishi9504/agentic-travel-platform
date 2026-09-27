@@ -64,3 +64,16 @@ Use repository scripts where available. Record exact results and skips; do not c
 PostgreSQL guarantee from SQLite. Fix relevant failures without weakening assertions.
 No real cloud deployment, Jev adapter, online evaluation or Super Agent orchestration is needed.
 Deliver code, migrations, tests and updated design record; explain remaining operational limits.
+
+## Required learning documentation completion gate
+
+Read [documentation contract](../docs/learning-documentation-contract.md),
+[discussion ledger](../docs/project-context.md) and the relevant
+[system design chapters](../docs/system-design-agent-mapping/README.md) before implementation.
+Update the affected chapters and [ADRs](../docs/adrs/README.md) with:
+- the concrete problem, named mechanism, benefit, alternatives and trade-offs;
+- a worked failure scenario and an exercise with its expected outcome;
+- actual source paths/symbols and exact test names enforcing the invariant;
+- observed validation results, deviations, guarantee scope and deferred behavior.
+Do not label planned runtime/cloud functionality implemented. Do not merely append a file
+list. The task is incomplete until its code and learning explanation agree.

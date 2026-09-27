@@ -41,3 +41,7 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 - post-implementation deviations and known limitations
 
 The note should contain explicit design rationale, not private hidden chain-of-thought or a generated list of changed files.
+
+## Required learning updates
+
+Every implementation must also satisfy the [learning documentation contract](../learning-documentation-contract.md), update the relevant [system design chapter](../system-design-agent-mapping/README.md), and maintain [decision records](../adrs/README.md). Pair design rationale with actual symbols, exact tests and a worked failure scenario before marking a task complete.
