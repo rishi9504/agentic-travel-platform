@@ -149,15 +149,15 @@ materialize large datasets in batches, and run reconciliation while idle. Use
 .venv/Scripts/python.exe -m services.studio_api.evaluation_worker --reconcile-once
 ```
 
-Task 004.2 introduced persisted least-recently-served dispatch, fenced materialization,
-due-driven reconciliation and hierarchical provider admission. Independent review found
-remaining edge cases: a saturated or invalid old run can still cause head-of-line
-blocking; authentication refresh and provider-backed evaluator calls need their own
-admissions; and repair batching can hide later anomalies. Target adapters receive an
-absolute deadline, stable logical invocation ID and cooperative cancellation signal,
-while the equivalent external-evaluator envelope is completed in Task 004.3. The
-included quota coordinator is process-local; multi-process deployments require a
-shared implementation.
+Tasks 004.2 and 004.3 added persisted least-recently-served dispatch, fenced
+materialization, due-driven reconciliation and hierarchical provider admission.
+Task 004.3 closed the remaining identified gaps: saturated or invalid older runs do
+not block runnable work; each physical target or provider-backed evaluator request,
+including authentication refresh, obtains admission; and repair batching cannot
+publish stale aggregates. Targets and provider-backed evaluators receive a deadline,
+stable logical invocation ID and cooperative cancellation signal. The quota
+coordinator and credential cache remain process-local adapters; independent worker
+processes require shared coordination for cluster-wide limits.
 
 Accepted runs use a durable, non-secret execution grant and continue after logout or
 browser closure. A Super Admin can revoke that authority through
@@ -268,13 +268,17 @@ The current task sequence is:
 003.5  Studio Developer Console + Dev Auth      DONE
 004    Evaluation Platform                      DONE
 004.1  Evaluation correctness + scale hardening DONE
-004.2  Evaluation distributed correctness       CONDITIONALLY ACCEPTED
-004.3  Evaluation closure verification          NEXT
-005    Promotion policies + hidden certification planned
+004.2  Evaluation distributed correctness       DONE
+004.3  Evaluation closure verification          DONE
+005    Promotion policies + hidden certification NEXT
 006    Super Agent runtime                       planned
 007    First travel vertical / Maps MCP          planned
 ```
 
-Run Task 004.3 next. Task 005 remains blocked until its evidence inputs pass the
-closure checks. See `codex/README.md` for the canonical task index.
+Task 005 is next. It will consume Task 004's immutable evidence for policy-driven
+promotion and hidden certification; Task 004 does not itself certify, promote,
+deploy or publish an AgentVersion. Task 005 must define evidence eligibility,
+approval and exception authority, and environment release/binding semantics before
+implementation. See `codex/README.md` for the canonical task index and
+`docs/architecture/07-roadmap.md` for scope.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
