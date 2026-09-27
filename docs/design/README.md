@@ -20,6 +20,10 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 | 004.2 | [`codex/004.2-evaluation-distributed-correctness-closure.md`](../../codex/004.2-evaluation-distributed-correctness-closure.md) | [`004.2-evaluation-distributed-correctness-closure.md`](004.2-evaluation-distributed-correctness-closure.md) | Implemented; remaining review findings closed by 004.3 |
 | 004.3 | [`codex/004.3-evaluation-closure-verification.md`](../../codex/004.3-evaluation-closure-verification.md) | [`004.3-evaluation-closure-verification.md`](004.3-evaluation-closure-verification.md) | Implemented and locally verified on SQLite/PostgreSQL; frontend and Compose checks passed |
 
+| 005 | [Prompt](../../codex/005-promotion-policies-hidden-certification.md) | [Design](005-promotion-policy-hidden-certification.md) | Ready; implementation pending |
+| 005.1 | [Prompt](../../codex/005.1-environment-bindings-platform-compatibility.md) | [Design](005.1-environment-bindings-platform-compatibility.md) | Ready after 005 |
+| 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | Ready after 005.1 |
+
 ## Required sections for future design notes
 
 - problem and constraints

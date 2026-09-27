@@ -11,7 +11,9 @@
 004.1 Evaluation Correctness + Scale Hardening    DONE
 004.2 Evaluation Distributed Correctness Closure  DONE
 004.3 Evaluation Closure Verification             DONE
-005  Promotion Policies + Hidden Certification    PLANNED
+005  Promotion Policies + Hidden Certification    READY (not implemented)
+005.1 Environment Bindings + Compatibility         READY after 005
+005.2 Environment Release + Rollout + Rollback      READY after 005.1
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
@@ -116,7 +118,13 @@ the repository retains both the proposed and actual architecture.
 
 ## Task 005 — Promotion Policies
 
-Convert evaluation and review evidence into policy-driven promotion gates, hidden certification rules, overrides, rollout requirements and risk-dependent approval policy.
+The promotion phase has three ordered implementation checkpoints:
+
+1. [005](../../codex/005-promotion-policies-hidden-certification.md): exact evidence eligibility, versioned deterministic gates, hidden certification, independent approval and bounded exceptions.
+2. [005.1](../../codex/005.1-environment-bindings-platform-compatibility.md): environment-specific MCP/data bindings, certification context, independently pinned Studio/runtime releases and compatibility.
+3. [005.2](../../codex/005.2-environment-release-rollout-rollback.md): release records, registry migration, local rollout/smoke checks and rollback.
+
+Each prompt has a companion design note containing recommended defaults, failure semantics and acceptance tests. READY refers only to authored instructions. No Task 005 functionality or tests are claimed complete. Real cloud deployment and runtime traffic enforcement remain later adapter/runtime work. Finish all three checkpoints before Task 006.
 
 ## Task 006 — Super Agent Runtime
 
