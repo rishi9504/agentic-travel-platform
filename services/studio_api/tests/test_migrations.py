@@ -21,7 +21,11 @@ def test_migration_round_trip_and_model_consistency(factory):
             "evaluator_definitions", "evaluator_versions", "evaluation_suites",
             "evaluation_suite_versions", "suite_evaluators", "evaluation_runs",
             "case_executions", "execution_attempts", "evaluation_results",
-                "run_metrics", "evaluation_artifacts", "quality_observations", "evaluation_execution_grants",
+            "run_metrics", "evaluation_artifacts", "quality_observations", "evaluation_execution_grants",
+            "governance_lock", "promotion_receipts", "promotion_policies", "promotion_policy_versions",
+            "policy_activations", "governed_risks", "promotion_bindings", "policy_evaluations",
+            "certification_records", "certification_events", "promotion_exceptions",
+            "certification_attempts", "certification_limits",
         }
         command.check(config)
 

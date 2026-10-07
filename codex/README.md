@@ -17,7 +17,7 @@ trade-offs and known limitations.
 | 004.1 | DONE | Evaluation correctness, durable credentials, large datasets and provider throttling |
 | 004.2 | DONE | Distributed mechanisms implemented; remaining adversarial review findings closed by 004.3 |
 | 004.3 | DONE | Physical-call admission, evaluator contracts, runnable scheduling, incremental completion and repair verified locally on SQLite and PostgreSQL |
-| 005 | READY — not implemented | [Promotion policies and hidden certification](005-promotion-policies-hidden-certification.md) |
+| 005 | IN PROGRESS — checkpoint verified; acceptance gaps remain | [Promotion policies and hidden certification](005-promotion-policies-hidden-certification.md) |
 | 005.1 | READY after 005 | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
 | 005.2 | READY after 005.1 | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
 | 006 | PLANNED | Super Agent runtime |
@@ -25,12 +25,15 @@ trade-offs and known limitations.
 
 ## Next task
 
-Task 005 is next. Task 004.3's physical-call admission, external-evaluator deadline,
+Resume Task 005 using its checkpoint results and ordered remaining-work checklist.
+Do not begin 005.1 until 005 meets all acceptance criteria.
+Task 004.3's physical-call admission, external-evaluator deadline,
 scheduler, completion-complexity, repair-batching and stale-materializer checks pass.
 See the [validation record](../docs/design/004.3-evaluation-closure-verification.md).
 Start with [Task 005](005-promotion-policies-hidden-certification.md) and its companion design.
 Run 005, 005.1 and 005.2 in order, verifying each checkpoint before proceeding to Task 006.
-READY means the prompt is authored; no Task 005 implementation or validation is claimed.
+READY means the prompt is authored; Task 005's partial implementation and actual
+validation results are recorded in its prompt, without claiming completion.
 
 ## Important
 

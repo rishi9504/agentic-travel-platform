@@ -169,6 +169,9 @@ def _validated_policy(policy):
 
 def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_id, idempotency_key,
                execution_policy=None, baseline_run_id=None, invocation_adapter_key="fake.agent_version.v1", invocation_configuration=None):
+    from . import promotion_domain as promotion
+    from .promotion_models import CertificationAttempt
+    promotion.lock_governance(db)
     target = domain.get(db, AgentVersion, target_version_id)
     agent = db.get(Agent, target.agent_id)
     if not target.frozen or agent.archived: raise DomainError("Evaluation requires an exact immutable, active AgentVersion")
@@ -187,7 +190,7 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
     policy, invocation_configuration = _validated_policy(execution_policy), invocation_configuration or {"fixture": "deterministic-v1"}
     if dataset_version.case_count > policy["max_cases"]: raise DomainError("Dataset exceeds the run case budget", 422)
     manifest = db.get(AgentManifestRecord, target.id)
-    target_hash = canonical_hash({"id": target.id, "number": target.number, "state": target.state,
+    target_hash = canonical_hash({"id": target.id, "number": target.number,
                                   "content": manifest.document if manifest else target.configuration})
     snapshot = {"target": {"type": "AGENT_VERSION", "id": target.id, "content_hash": target_hash},
                 "dataset_version": {"id": dataset_version.id, "content_hash": dataset_version.content_hash},
@@ -200,12 +203,15 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
         if existing.request_fingerprint != request_fingerprint:
             raise DomainError("Idempotency key was already used for a different evaluation request")
         return existing
+    if classification == "HIDDEN":
+        promotion.reserve_hidden_attempt(db, actor, target, idempotency_key, request_fingerprint)
     now = datetime.now(timezone.utc)
     run = EvaluationRun(target_type="AGENT_VERSION", target_version_id=target.id, agent_id=target.agent_id,
         dataset_version_id=dataset_version.id, suite_version_id=suite_version.id, baseline_run_id=baseline_run_id,
         execution_policy=policy, max_concurrency=policy["max_concurrency"],
         invocation_adapter_key=invocation_adapter_key, invocation_configuration=invocation_configuration,
-        snapshot_hash=canonical_hash(snapshot), submitted_by=actor.name, idempotency_key=idempotency_key,
+        snapshot_hash=canonical_hash(snapshot), target_digest=promotion.target_digest(db, target),
+        submitted_by=actor.name, idempotency_key=idempotency_key,
         request_fingerprint=request_fingerprint, classification=classification, total_cases=dataset_version.case_count,
         state="MATERIALIZING", deadline_at=now + timedelta(seconds=policy["run_timeout_seconds"]),
         next_reconcile_at=now)
@@ -219,6 +225,9 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
         auth.require(db, actor, "evaluation.summary.read", existing.agent_id)
         return existing
     db.add(EvaluationExecutionGrant(run_id=run.id, target_version_id=target.id, issuer=actor.name, deadline_at=run.deadline_at))
+    if classification == "HIDDEN":
+        db.add(CertificationAttempt(agent_id=target.agent_id, version_id=target.id, actor=actor.name,
+            idempotency_key=idempotency_key, fingerprint=request_fingerprint, run_id=run.id))
     action = "evaluation.certification.submitted" if classification == "HIDDEN" else "evaluation.run.submitted"
     domain.audit(db, actor, action, run, agent_id=target.agent_id, classification=classification)
     return run

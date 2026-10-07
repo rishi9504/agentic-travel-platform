@@ -12,7 +12,7 @@ class Principal:
     name: str
 
 
-READ = {"agent.read", "evaluation.visible.read", "evaluation.summary.read", "promotion.read", "registry.read"}
+READ = {"agent.read", "evaluation.visible.read", "evaluation.summary.read", "promotion.read", "registry.read", "promotion.policy.read", "certification.read"}
 ROLE_PERMISSIONS = {
     "AGENT_OWNER": READ | {"agent.create", "agent.update", "agent.delete", "version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read", "promotion.request", "rbac.builders.manage", "rbac.read", "audit.read"},
     "BUILDER": READ | {"version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read"},
@@ -27,7 +27,9 @@ ALL_PERMISSIONS = set().union(*ROLE_PERMISSIONS.values()) | {
     "evaluation.assets.visible.manage", "evaluation.assets.hidden.manage",
     "evaluation.visible.detail.read", "evaluation.hidden.detail.read",
     "evaluation.summary.read", "evaluation.run.cancel", "evaluation.run.recover",
+    "promotion.policy.manage", "promotion.assess", "promotion.exception.manage", "certification.revoke",
 }
+ROLE_PERMISSIONS["EVALUATOR"] |= {"promotion.assess"}
 ROLE_PERMISSIONS["SUPER_ADMIN"] = ALL_PERMISSIONS
 
 
@@ -96,8 +98,8 @@ def owner_names(db, agent):
 
 def require_independent_approver(db, actor, agent, request):
     excluded = owner_names(db, agent) | set(request.owner_identities) | {request.requested_by}
-    if request.target == "PRODUCTION" and actor.name in excluded:
-        raise DomainError("Production requires an independent approver", 403)
+    if request.target in {"CERTIFIED", "STAGING", "PRODUCTION"} and actor.name in excluded:
+        raise DomainError("Certification and production require an independent approver", 403)
 
 
 def require_review_stage(db, actor, stage, agent_id):

@@ -4,10 +4,27 @@ from services.studio_api.domain import NEXT
 
 
 def submit(client, version, target="DEV_READY"):
+    # Task 005 replaces unconditional higher-stage approval with governed fixtures.
+    if target in {"UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION"}:
+        current = client.get(f"/versions/{version['id']}")
+        if current.status_code == 200 and NEXT.get(current.json()["state"]) == target:
+            from services.studio_api.seed_promotion import prepare_evidence
+            prepare_evidence(client.factory, version["id"])
     return client.post(f"/versions/{version['id']}/promotions", json={"target": target})
 
 
 def decide(client, request, outcome="APPROVED", token="admin"):
+    if outcome == "APPROVED" and token in {"admin", "other"}:
+        current = client.get(f"/promotions/{request['id']}", headers={"Authorization": "Bearer admin"}).json()
+        if current.get("status") == "PENDING":
+            reviews = client.get(f"/promotions/{request['id']}/reviews", headers={"Authorization": "Bearer admin"}).json()
+            if not reviews:
+                # The reviewer must be independent even when the requester is an admin.
+                reviewer = "other" if current["requested_by"] == "reviewer" else "admin"
+                client.post(f"/promotions/{request['id']}/reviews", headers={"Authorization": f"Bearer {reviewer}"},
+                            json={"stage": "EVALUATION", "outcome": "APPROVED", "reason": "Explicit fixture review"})
+            if current["target"] in {"UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION"}:
+                client.post(f"/promotions/{request['id']}/assess", headers={"Authorization": "Bearer admin", "Idempotency-Key": request["id"]})
     return client.post(f"/promotions/{request['id']}/decision", headers={"Authorization": f"Bearer {token}"}, json={"outcome": outcome, "reason": "Reviewed configuration"})
 
 

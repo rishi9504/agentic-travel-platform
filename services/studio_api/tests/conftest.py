@@ -55,6 +55,7 @@ def client(factory):
         for subject, role in [("builder", "AGENT_OWNER"), ("other", "AGENT_OWNER"), ("reviewer", "SUPER_ADMIN"), ("auditor", "AUDITOR"), ("consumer", "AUTHENTICATED_USER")]:
             db.add(RoleAssignment(subject=subject, role=role, scope_type="platform", scope_id="*"))
     with TestClient(create_app(factory, tokens)) as client:
+        client.factory = factory  # Explicit policy/evidence fixtures for legacy lifecycle tests.
         client.headers["Authorization"] = "Bearer owner"
         yield client
 

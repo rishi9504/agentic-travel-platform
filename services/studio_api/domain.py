@@ -103,6 +103,8 @@ def edit_version(db, id, actor, configuration=None, delete=False, *, manifest_sc
 
 
 def request_promotion(db, id, target, actor):
+    from . import promotion_domain as promotion
+    promotion.lock_governance(db)
     version = get(db, AgentVersion, id)
     agent = editable_agent(db, version.agent_id, actor, "promotion.request")
     if NEXT.get(version.state) != target:
@@ -114,10 +116,13 @@ def request_promotion(db, id, target, actor):
                                owner_identities=sorted(auth.owner_names(db, agent)))
     db.add(request)
     audit(db, actor, "promotion.requested", request, version_id=id, source=version.state, target=target)
+    promotion.bind_request(db, request, version)
     return request
 
 
 def decide(db, id, outcome, reason, actor, override_reason=None):
+    from . import promotion_domain as promotion
+    promotion.lock_governance(db)
     # Always lock version before request, matching submission's locking order.
     request = db.get(PromotionRequest, id)
     if request is None:
@@ -144,6 +149,9 @@ def decide(db, id, outcome, reason, actor, override_reason=None):
         rejected_review = db.scalar(select(PromotionReview.id).where(PromotionReview.request_id == id, PromotionReview.outcome == "REJECTED"))
         if rejected_review and override_reason is None:
             raise DomainError("A rejected review requires an explicit policy override")
+        if rejected_review and request.target in promotion.GOVERNED:
+            raise DomainError("A rejected review requires a new promotion request")
+        promotion.authorize_approval(db, actor, request, version, agent)
         version.state = request.target
         if request.target == "DEPRECATED":
             entries = db.scalars(select(CapabilityRegistryEntry).where(
@@ -177,6 +185,8 @@ def create_agent(db, name, description, actor):
 
 
 def grant_role(db, actor, subject, role, agent_id=None):
+    from .promotion_domain import lock_governance
+    lock_governance(db)
     auth.require_role_management(db, actor, role, agent_id)
     if role not in auth.ROLE_PERMISSIONS or not subject.strip() or (role == "SUPER_ADMIN" and agent_id):
         raise DomainError("Invalid role assignment", 422)
@@ -189,6 +199,8 @@ def grant_role(db, actor, subject, role, agent_id=None):
 
 
 def revoke_role(db, actor, id, agent_id=None):
+    from .promotion_domain import lock_governance
+    lock_governance(db)
     assignment = get(db, RoleAssignment, id)
     if assignment.agent_id != agent_id:
         raise DomainError("Role assignment not found in this scope", 404)
@@ -198,6 +210,8 @@ def revoke_role(db, actor, id, agent_id=None):
 
 
 def review(db, id, stage, outcome, reason, actor):
+    from .promotion_domain import lock_governance
+    lock_governance(db)
     request = db.get(PromotionRequest, id)
     if request is None:
         raise DomainError("Resource not found", 404)

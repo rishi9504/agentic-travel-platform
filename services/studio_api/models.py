@@ -246,6 +246,8 @@ class EvaluationRun(Record, Base):
     invocation_adapter_key: Mapped[str] = mapped_column(String(100))
     invocation_configuration: Mapped[dict] = mapped_column(JSON)
     snapshot_hash: Mapped[str] = mapped_column(String(64))
+    target_digest: Mapped[str] = mapped_column(String(64), default="")
+    evidence_revision: Mapped[int] = mapped_column(Integer, default=0)
     submitted_by: Mapped[str] = mapped_column(String(200))
     idempotency_key: Mapped[str] = mapped_column(String(200))
     request_fingerprint: Mapped[str] = mapped_column(String(64), default="")
@@ -390,3 +392,6 @@ class EvaluationExecutionGrant(Record, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
     revocation_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+
+# Register promotion metadata after the shared base models.
+from . import promotion_models  # noqa: E402,F401

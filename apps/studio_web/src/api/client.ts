@@ -1,4 +1,5 @@
 import type { Agent, AuditEvent, DatasetVersion, EvaluationCaseResult, EvaluationRun, Manifest, ManifestRecord, PermissionSet, Promotion, RegistryEntry, Review, RoleAssignment, SuiteVersion, Version } from "./types";
+import type { PolicySummary, AssessmentSummary, AssessmentDetail, CertificateSummary } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
@@ -49,4 +50,19 @@ export class StudioApi {
   evaluationCases = (id: string) => this.request<EvaluationCaseResult[]>(`/evaluation-runs/${id}/cases`);
   submitEvaluation = (body: { target_version_id: string; dataset_version_id: string; suite_version_id: string; baseline_run_id?: string }, idempotencyKey: string) => this.request<EvaluationRun>("/evaluation-runs", { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
   cancelEvaluation = (id: string) => this.request<EvaluationRun>(`/evaluation-runs/${id}/cancel`, { method: "POST" });
+  promotionPolicies = () => this.request<PolicySummary[]>("/promotion-policies");
+  policyDetail = (id: string) => this.request<{document: Record<string, unknown>}>(`/promotion-policies/${id}/detail`);
+  publishPolicy = (name: string, document: unknown) => this.request<PolicySummary>("/promotion-policies", { method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify({name, document}) });
+  activatePolicy = (id: string) => this.request<PolicySummary>(`/promotion-policies/${id}/activate`, { method: "POST", body: JSON.stringify({invalidate_previous: false}) });
+  revokePolicy = (id: string) => this.request<PolicySummary>(`/promotion-policies/${id}/revoke`, { method: "POST" });
+  approveRisk = (id: string, risk: string) => this.request(`/versions/${id}/governed-risk`, {method: "POST", body: JSON.stringify({risk})});
+  assessPromotion = (id: string) => this.request<AssessmentSummary>(`/promotions/${id}/assess`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}});
+  assessments = (id: string) => this.request<AssessmentSummary[]>(`/promotions/${id}/assessments`);
+  assessmentDetail = (id: string) => this.request<AssessmentDetail>(`/policy-assessments/${id}/detail`);
+  certificates = (id: string) => this.request<CertificateSummary[]>(`/versions/${id}/certificates`);
+  revokeCertificate = (id: string, reason: string) => this.request(`/certificates/${id}/revoke`, {method: "POST", body: JSON.stringify({reason})});
+  launchCertification = (id: string, dataset_version_id: string, suite_version_id: string, key: string) => this.request<{id: string; status: string}>(`/versions/${id}/certification-runs`, {method: "POST", headers: {"Idempotency-Key": key}, body: JSON.stringify({dataset_version_id, suite_version_id})});
+  createException = (body: {assessment_id: string; gate_ids: string[]; reason: string; expires_at: string}) => this.request<{id: string}>("/promotion-exceptions", {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify(body)});
+  exceptions = (id: string) => this.request<{id: string; issued_by: string; approved_by: string | null; expires_at: string; gate_ids: string[]}[]>(`/promotions/${id}/exceptions`);
+  approveException = (id: string) => this.request(`/promotion-exceptions/${id}/approve`, {method: "POST"});
 }

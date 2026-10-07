@@ -1,6 +1,55 @@
 # Codex Task 005 — Promotion Policies and Hidden Certification
 
-Status: READY; implementation pending.
+Status: IN PROGRESS; implementation and verification incomplete.
+
+Checkpoint (2026-10-07): policy/certification backend, migration, Studio views,
+deterministic seeds and initial regression tests are included in this checkpoint.
+The WSL blocker is resolved: Docker 28.3.2 starts PostgreSQL successfully,
+and Compose configuration validation passes. Frontend tests (8), typecheck and
+production build pass. The new seed repeatability test passes on SQLite.
+
+Acceptance review still finds these completion gaps:
+- Evidence changes compute INVALIDATED status but do not append the required
+  supersession/invalidation history (only ISSUED/REVOKED events are written).
+- Studio's final approval controls do not disable policy-blocked actions; the
+  legacy override input is still offered for governed transitions.
+- Task 005-specific frontend role tests and OpenAPI contract entries are absent.
+- Production exception second-identity coverage and concurrent policy/grant/role/
+  expiry boundary tests remain incomplete (sequential boundary tests exist).
+- The seed lacks a policy-change scenario; its exception scenario creates a
+  failing assessment but no exception. Interrupted seed recovery is unverified.
+- Root README, architecture notes and the companion's
+  post-implementation record have not been updated for the delivered behavior.
+
+Do not treat this checkpoint as completion or begin 005.1 on the assumption
+that 005 is validated.
+
+Resume checklist (finish Task 005 before starting 005.1):
+1. Add append-only invalidation/supersession history and regression coverage while
+   preserving historical policy outcomes and the existing repair lock protocol.
+2. Complete Studio blocked-action states, remove inappropriate governed overrides,
+   and add dedicated role/hidden-data tests plus promotion OpenAPI contract checks.
+3. Add production exception independence and missing concurrency boundary tests.
+4. Complete policy-change and actual exception demos; verify interrupted seed
+   recovery and rerun seed coverage on PostgreSQL.
+5. Update root README, architecture and companion implementation/operations notes.
+6. Rerun both database suites, migration drift, frontend tests/build, Compose and
+   diff checks after changes; only then mark 005 DONE and point next to 005.1.
+
+This is an intentionally incomplete checkpoint, not a release-readiness claim.
+
+Re-verification (2026-10-07):
+- SQLite: `.venv/Scripts/python.exe -m pytest -q` — 137 passed, 15 skipped
+  (PostgreSQL-only checks), two dependency deprecation warnings.
+- Seed repeatability test added after full-suite collection: 1 passed on SQLite.
+- Frontend: `npm.cmd test` — 8 passed; `npm.cmd run build` — passed.
+- `docker compose config --quiet` and `git diff --check` — passed.
+- PostgreSQL: `TEST_DATABASE_URL=postgresql+psycopg://studio:studio@127.0.0.1:5432/studio?connect_timeout=5`
+  with `.venv/Scripts/python.exe -m pytest -q` — 152 passed, no skips,
+  two dependency deprecation warnings. Includes migration round-trip/drift,
+  concurrent certification approval, repair versus approval, and atomic hidden
+  attempt-limit checks. The newly added seed test was run separately on SQLite;
+  it was not part of this PostgreSQL run's collection.
 Read [companion design](../docs/design/005-promotion-policy-hidden-certification.md) first.
 
 ## Preflight

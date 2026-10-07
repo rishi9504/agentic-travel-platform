@@ -16,6 +16,7 @@ from .database import session_factory
 from .models import Agent, AgentManifestRecord, AgentVersion, AuditEvent, CapabilityRegistryEntry, PromotionDecision, PromotionRequest, PromotionReview, RoleAssignment
 from . import registry
 from .evaluation_api import create_router as create_evaluation_router
+from .promotion_api import create_router as create_promotion_router
 
 
 class Input(BaseModel):
@@ -104,8 +105,8 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
             CORSMiddleware,
             allow_origins=configured_origins,
             allow_credentials=False,
-            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         )
 
     bearer = HTTPBearer(auto_error=False, description="Local development or configured API bearer token")
@@ -351,6 +352,7 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
         return serialize(registry.change_status(db, id, body.status, actor))
 
     app.include_router(create_evaluation_router(session, principal))
+    app.include_router(create_promotion_router(session, principal))
 
     return app
 

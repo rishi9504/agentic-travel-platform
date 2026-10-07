@@ -30,6 +30,9 @@ def test_rejected_review_requires_audited_override(client, version):
     request = submit(client, version).json()
     assert review(client, request, outcome="REJECTED").status_code == 201
     assert decide(client, request).status_code == 409
+    # Explicit bootstrap review is now required; the earlier rejection still vetoes.
+    assert review(client, request, token="admin").status_code == 201
+    assert decide(client, request).status_code == 409
     body = {"outcome": "APPROVED", "reason": "Release review", "override_reason": "Accepted documented risk"}
     assert client.post(f"/promotions/{request['id']}/decision", json=body).status_code == 403
     assert client.post(f"/promotions/{request['id']}/decision", headers=headers("admin"), json=body).status_code == 200

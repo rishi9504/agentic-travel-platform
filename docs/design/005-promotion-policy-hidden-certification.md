@@ -1,6 +1,7 @@
 # Task 005 Design — Promotion Policy and Hidden Certification
 
-Status: READY FOR IMPLEMENTATION; no Task 005 functionality is implemented by this document.
+Status: IN PROGRESS; partial implementation checkpoint, not complete.
+See the companion prompt for verified test results and the ordered resume checklist.
 Companion: [implementation prompt](../../codex/005-promotion-policies-hidden-certification.md).
 Prepared 2026-09-27 against repository baseline 3625312 and the Task 004.3 closure.
 
@@ -96,4 +97,12 @@ Explain why successful execution differs from passing quality, why approval must
 
 ## Post-implementation record
 
-Pending. Implementer must record migrations, actual APIs, validation commands/results, deviations, operational recovery and limitations. Do not mark DONE based on this plan.
+Checkpoint 2026-10-07: backend policy/certification services, migration, Studio views,
+deterministic seeds and initial tests are implemented. PostgreSQL (152 tests),
+SQLite (137 passed, 15 skipped), frontend tests (8), typecheck/build and Compose
+validation passed. A separate new seed repeatability test passed on SQLite.
+The companion prompt records the exact scope and remaining acceptance gaps.
+
+The full implementation record is still pending: document migrations, actual APIs,
+deviations, operational recovery and limitations after closing the resume checklist.
+Do not mark DONE based on this checkpoint.

@@ -545,6 +545,7 @@ class EvaluationWorker:
                 media_type=item.get("media_type", "application/octet-stream"), visibility=run.classification))
 
     def _aggregate(self, db, run, cases=None):
+        run.evidence_revision += 1
         db.execute(delete(RunMetric).where(RunMetric.run_id == run.id))
         db.execute(delete(QualityObservation).where(QualityObservation.run_id == run.id))
         result_rows = db.execute(select(EvaluationResult.metric_key, func.avg(EvaluationResult.score), func.count()).join(
@@ -702,6 +703,7 @@ class EvaluationReconciler:
             # Withdraw obsolete evidence immediately, including between repair pages.
             # Missing metrics also persist the need to rebuild after a restart.
             if accounting_repaired:
+                run.evidence_revision += 1
                 db.execute(delete(RunMetric).where(RunMetric.run_id == run.id))
                 db.execute(delete(QualityObservation).where(QualityObservation.run_id == run.id))
 
