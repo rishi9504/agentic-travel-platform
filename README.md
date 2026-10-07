@@ -32,6 +32,10 @@ packages/
   contracts/
 ```
 
+## Learn while building
+
+Start at the [documentation and learning map](docs/README.md). The [system design chapters](docs/system-design-agent-mapping/README.md) connect each pattern to its problem, benefits, trade-offs, source code, tests and failure exercises. The [learning documentation contract](docs/learning-documentation-contract.md) makes these updates part of task completion. [Decision records](docs/adrs/README.md) and the [discussion ledger](docs/project-context.md) preserve rationale and project continuity.
+
 ## Architecture docs
 
 - [System Overview](docs/architecture/00-system-overview.md)

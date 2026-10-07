@@ -43,3 +43,20 @@ categories stop infrastructure incidents from corrupting quality evidence.
 Explain the complete provenance tuple and how policy treats missing or partial
 evidence. Reproducibility and failure semantics matter more than the name of the
 evaluation vendor.
+
+## Current code and learning drill
+
+**Status:** Implemented immutable evaluation resources and QualityObservations; Task 005 adds policy decisions.
+
+Read [evaluation_worker.py](../../../services/studio_api/evaluation_worker.py), especially _aggregate and _finish_if_ready.
+Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_evaluation.py).
+
+**Exercise:** Compare 95 correct plus five wrong answers with 95 correct plus five judge failures. Locate the stored sample counts and error categories.
+
+**Expected reasoning:** Wrong answers can be valid measured failures; missing judge results are incomplete evidence. QualityObservations are controlled projections and may be withdrawn/rebuilt by repair; provenance identity alone is insufficient for stale approval detection.
+
+**Alternative and evolution:** A single scalar is easy to display but conceals missingness and risk. Keep dimensions separate and derive aggregate policy decisions under a versioned rule.
+
+After changing this component, record the exact new test names and the observed result here.
+
+Existing test to inspect: `test_target_failure_retries_are_bounded_and_partial_denominator_is_explicit`. This documentation update did not rerun it.

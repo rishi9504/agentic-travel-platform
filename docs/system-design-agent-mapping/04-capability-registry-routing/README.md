@@ -40,3 +40,20 @@ show that lexical retrieval is the bottleneck.
 
 Describe retrieval as candidate generation, not final authority. The model may rank
 or plan within an already authorized and environment-safe candidate set.
+
+## Current code and learning drill
+
+**Status:** Structured SQL capability retrieval implemented; semantic ranking and the runtime planner remain proposed.
+
+Read [registry.py](../../../services/studio_api/registry.py), especially SqlCapabilitySearch.search and publish.
+Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_manifest_registry.py).
+
+**Exercise:** Inspect whether unauthorized environments/providers are excluded before a bounded candidate list is selected. Explain what happens if the correct agent is never retrieved.
+
+**Expected reasoning:** Candidate retrieval bounds prompt size but cannot guarantee routing recall. Current search is structured/lexical baseline behavior, not a vector database or approximate-nearest-neighbor index.
+
+**Alternative and evolution:** A full catalog prompt is simple for a tiny catalog. Measure candidate recall and end-to-end routing quality before introducing embeddings, hybrid search or a reranker.
+
+After changing this component, record the exact new test names and the observed result here.
+
+Existing test to inspect: `test_registry_search_is_typed_structured_and_environment_scoped`. This documentation update did not rerun it.

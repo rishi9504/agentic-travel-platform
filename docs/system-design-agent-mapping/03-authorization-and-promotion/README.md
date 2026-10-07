@@ -40,3 +40,20 @@ duties.
 Walk through one forbidden action. Identify the principal, resource, scope,
 permission, policy decision and audit event. Security becomes concrete when every
 decision has a resource boundary.
+
+## Current code and learning drill
+
+**Status:** Implemented scoped roles and independent production approval; automatic policy certification remains planned.
+
+Read [authorization.py](../../../services/studio_api/authorization.py), especially assignment_permissions and require_independent_approver.
+Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_rbac.py).
+
+**Exercise:** Give an identity a platform AGENT_OWNER role. Does it own every agent? Then remove a grant between page load and approval.
+
+**Expected reasoning:** Platform owner permits creating agents, not global ownership. Each mutation must check current authority. Backend enforcement is essential because a hidden button is not authorization.
+
+**Alternative and evolution:** Role claims in long-lived tokens simplify checks but delay revocation and resource-scope changes. Persisted checks add database dependency; cache only with explicit invalidation bounds.
+
+After changing this component, record the exact new test names and the observed result here.
+
+Existing test to inspect: `test_same_identity_different_scopes_and_revocation`. This documentation update did not rerun it.

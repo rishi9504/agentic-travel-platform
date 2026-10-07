@@ -43,3 +43,20 @@ schema migrations, signed packages and model registries.
 
 Do not say only that immutability is safer. Explain the chain of evidence and why a
 stable identity is required for rollback, audit, comparison and incident analysis.
+
+## Current code and learning drill
+
+**Status:** Implemented freeze-on-submission and exact evaluation snapshots; environment release pointers are planned.
+
+Read [domain.py](../../../services/studio_api/domain.py), especially request_promotion and edit_version.
+Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_domain.py).
+
+**Exercise:** Submit a version, reject its promotion, then attempt an edit. Predict the result before reading the test.
+
+**Expected reasoning:** Rejection preserves a frozen version; a behavior change requires a new version. Immutable inputs improve reproducibility but cannot guarantee identical outputs from stochastic or changed external providers.
+
+**Alternative and evolution:** A mutable record plus an audit log is cheaper to build but requires reconstructing the exact tested contents. Freeze when behavior becomes evidence-bearing; draft editing remains mutable.
+
+After changing this component, record the exact new test names and the observed result here.
+
+Existing tests to inspect: `test_rules_without_http_and_atomic_rollback` and `test_frozen_manifest_cannot_mutate_through_either_endpoint` in [manifest tests](../../../services/studio_api/tests/test_manifest_registry.py). This documentation update did not rerun it.

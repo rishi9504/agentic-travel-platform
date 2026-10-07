@@ -1,4 +1,9 @@
-# Studio bootstrap
+# Studio control plane
+
+## Current status and historical scope
+
+Tasks 001–004.3 implement Studio, registry and durable evaluation foundations. The bootstrap decisions below describe the original lifecycle model; policy-driven certification and environment release records are specified in Tasks 005–005.2. Follow the [task index](../../codex/README.md) for current implementation status.
+
 
 The Studio control plane is a Python 3.12+ FastAPI service backed by PostgreSQL,
 SQLAlchemy 2.x and Alembic. Routes validate HTTP inputs; `domain.py` owns promotion,
@@ -14,7 +19,7 @@ transaction so a state change and its audit event commit or roll back together.
   decisions lock the version, serializing concurrent promotion attempts.
 - The explicit state sequence is DRAFT -> DEV_READY -> UAT_READY -> CERTIFIED ->
   STAGING -> PRODUCTION -> DEPRECATED. CERTIFIED is a manual admin attestation in
-  this bootstrap; no evaluation engine is implemented.
+  this bootstrap; the evaluation engine was not part of Task 001. Task 004 subsequently implemented evidence production; automated certification policy remains Task 005.
 - First submission permanently freezes configuration, even after rejection,
   cancellation or expiration. A new version is required for behavioral changes.
 - Requests move from PENDING to one terminal workflow status; the version moves
@@ -38,8 +43,7 @@ on loopback ports; a one-shot CLI seeds the first administrator explicitly.
 Stage reviews are distinct from final decisions. See [RBAC](05-rbac.md) for the
 implemented role matrix, migration path, review policy and separation of duties.
 Task 003 adds validated Agent Manifests and registry publication while preserving
-this authorization boundary. Automated expiry, evaluation engines and runtime
-execution remain deferred.
+this authorization boundary. Task 004 subsequently adds evaluation execution and evidence. Automated promotion policy/expiry belongs to 005; Super Agent runtime execution remains deferred.
 
 ## Agent version content (Task 003)
 

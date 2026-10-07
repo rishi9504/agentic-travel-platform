@@ -28,8 +28,8 @@ finish physical work, but it cannot commit after its lease/fence is invalid.
 | lease | ownership expires after silence |
 | heartbeat | a healthy owner extends its lease |
 | fencing token | a stale owner cannot write |
-| transport deadline | an external call returns within a bound |
-| reconciliation | persisted state eventually reaches a valid state |
+| transport deadline | bounds a cooperative transport; an ignoring adapter may continue |
+| reconciliation | repairs recoverable state while scheduling, storage and repair logic remain available |
 
 A fence does not physically cancel a model call. A Python future cancellation does
 not necessarily stop a running thread. The transport adapter needs a real deadline,
@@ -55,7 +55,7 @@ incremental counters, persisted dispatch ordering, due reconciliation and bounde
 pools. Independent review also produced a useful system-design lesson: adding the
 right mechanism is not enough if one retry, evaluator or repair path bypasses it.
 
-Task 004.3 therefore verifies five end-to-end properties:
+Task 004.3 closed and recorded local verification of these end-to-end properties:
 
 - every physical provider request receives admission;
 - every external-I/O adapter receives deadline and cancellation context;
@@ -66,3 +66,20 @@ Task 004.3 therefore verifies five end-to-end properties:
 
 This is the distinction an architecture review should make between a locally plausible
 component and a system-wide invariant.
+
+## Current code and learning drill
+
+**Status:** Task 004.3 implemented and locally verified; distributed provider coordination remains deferred.
+
+Read [evaluation_worker.py](../../../services/studio_api/evaluation_worker.py), especially _owned, heartbeat, _checkpoint_execution and EvaluationReconciler.reconcile_one.
+Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_evaluation_closure.py).
+
+**Exercise:** Worker A checkpoints a target result, then loses its lease during a judge call. Worker B takes over. Which step can be reused, and what blocks A's late write?
+
+**Expected reasoning:** The saved target response can be reused for missing judges; a fence protects accepted evidence. A stable invocation ID prevents duplicate real side effects only if the downstream service enforces it.
+
+**Alternative and evolution:** An in-memory background task suffices for disposable work. Durable jobs are justified when accepted work must survive process/session failure. A dedicated broker is a future choice based on queue pressure and operational requirements.
+
+After changing this component, record the exact new test names and the observed result here.
+
+Existing test to inspect: `test_postgres_materializer_lease_takeover_fences_stale_owner`. This documentation update did not rerun it.

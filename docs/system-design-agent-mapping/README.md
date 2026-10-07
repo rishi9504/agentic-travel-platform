@@ -23,6 +23,11 @@ implementation contracts and detailed task records remain in
 | [5](05-evaluation-as-evidence/README.md) | Evaluation measures but never promotes | Evidence production must be separate from policy decisions |
 | [6](06-durable-async-execution/README.md) | Evaluations are leased background jobs | Durable state, idempotency and fencing survive retries and crashes |
 | [7](07-deployment-and-scale-evolution/README.md) | Logical services may begin on one machine | Preserve boundaries while evolving infrastructure from evidence |
+| [8](08-backpressure-fairness-reconciliation/README.md) | Bound physical calls and repair persisted work | Admission, backpressure, fair scheduling and reconciliation |
+| [9](09-policy-certification-decisions/README.md) | Govern exact evidence under versioned policy | Deterministic decisions, stale-check races and certification validity |
+| [10](10-environment-bindings-compatibility/README.md) | Resolve logical dependencies per environment | Indirection, least privilege and expand–migrate–contract |
+| [11](11-release-reconciliation-rollback/README.md) | Separate release intent from exposure | Desired-state reconciliation, fenced callbacks and rollback |
+| [12](12-agentic-runtime-travel-patterns/README.md) | Choose tools, workflows and agents deliberately | Bounded orchestration, event reduction and evidence-based optimization |
 
 For a continuous, blog-style explanation, read
 [Designing a Production-Oriented Agent Platform](agent-platform-system-design-guide.md).
@@ -43,7 +48,6 @@ constraints.
 
 ## Current boundary
 
-These pages describe implemented architecture through Task 004.2, including its
-documented process-local limits and the adversarial gaps isolated for Task 004.3.
-Future tasks should extend the relevant chapter rather than creating a separate
-review pack.
+Chapters 1–8 explain foundations implemented through Task 004.3, while identifying future runtime/deployment boundaries. Chapters 9–11 explain the ready-to-implement 005 designs. Chapter 12 describes proposed runtime/travel behavior; it is not an implementation claim.
+
+Before 005 read 3, 5, 8 and 9; before 005.1 read 10; before 005.2 read 11. After each task, follow the [learning documentation contract](../learning-documentation-contract.md): add actual code symbols, exact tests, results and design deviations. See the [discussion ledger](../project-context.md) and [ADRs](../adrs/README.md) for continuity.
