@@ -123,7 +123,7 @@ Consider TripPlanner v17. Its manifest freezes when submitted. Task 004 evaluate
 exact version against published data and evaluator versions. A quality observation
 records what happened, but has no authority to publish an agent.
 
-Task 005 will ask whether those observations meet the chosen policy. The result is
+Task 005 now checks whether those observations meet the chosen versioned policy. The result is
 reproducible because policy and evidence identities are explicit. Independent approval
 answers a different question: whether an authorized person permits this transition.
 Certification records the assertion and its limited validity. These are proposed

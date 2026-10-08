@@ -26,6 +26,7 @@ def test_migration_round_trip_and_model_consistency(factory):
             "policy_activations", "governed_risks", "promotion_bindings", "policy_evaluations",
             "certification_records", "certification_events", "promotion_exceptions",
             "certification_attempts", "certification_limits",
+            "policy_evaluation_events",
         }
         command.check(config)
 
@@ -65,4 +66,5 @@ def test_upgrade_preserves_legacy_ownership_decisions_and_audits(factory):
         assert version["frozen"] and version["configuration"] == {"prompt": "original"}
         assert version["content_format"] == "LEGACY_CONFIGURATION"
         assert connection.scalar(sa.select(sa.func.count()).select_from(metadata.tables["agent_manifests"])) == 0
+        assert connection.scalar(sa.select(sa.func.count()).select_from(metadata.tables["certification_records"])) == 0
         command.check(config)

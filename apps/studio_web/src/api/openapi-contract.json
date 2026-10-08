@@ -1,31 +1,177 @@
 {
   "migrationPath": "Replace handwritten evaluation interfaces with generated types when a stable OpenAPI generator is adopted.",
   "schemas": {
-    "RunInput": ["target_version_id", "dataset_version_id", "suite_version_id"],
-    "RunOutput": ["id", "target_type", "target_version_id", "agent_id", "state", "classification", "submitted_by", "created_at", "metrics"]
+    "RunInput": [
+      "target_version_id",
+      "dataset_version_id",
+      "suite_version_id"
+    ],
+    "RunOutput": [
+      "id",
+      "target_type",
+      "target_version_id",
+      "agent_id",
+      "state",
+      "classification",
+      "submitted_by",
+      "created_at",
+      "metrics"
+    ],
+    "AssessmentSummary": [
+      "id",
+      "request_id",
+      "status",
+      "restricted"
+    ],
+    "AssessmentDetail": [
+      "original_outcome",
+      "events",
+      "evidence",
+      "gates",
+      "valid_until"
+    ],
+    "CertificateSummary": [
+      "id",
+      "version_id",
+      "status",
+      "expires_at"
+    ],
+    "ApprovalReadiness": [
+      "can_approve",
+      "blocker",
+      "required_reviews"
+    ],
+    "PolicySummary": [
+      "id",
+      "number",
+      "status"
+    ]
   },
   "paths": {
-    "/evaluation-datasets": ["get", "post"],
-    "/evaluation-datasets/{id}": ["get"],
-    "/evaluation-datasets/{id}/versions": ["post"],
-    "/dataset-versions": ["get"],
-    "/dataset-versions/{id}/cases": ["get", "post"],
-    "/dataset-versions/{id}/publish": ["post"],
-    "/evaluators": ["get", "post"],
-    "/evaluators/{id}/versions": ["post"],
-    "/evaluator-versions": ["get"],
-    "/evaluator-versions/{id}": ["get"],
-    "/evaluation-suites": ["get", "post"],
-    "/evaluation-suites/{id}/versions": ["post"],
-    "/evaluation-suite-versions": ["get"],
-    "/evaluation-suite-versions/{id}": ["get"],
-    "/evaluation-runs": ["post"],
-    "/versions/{id}/evaluation-runs": ["get"],
-    "/evaluation-runs/{id}": ["get"],
-    "/evaluation-runs/{id}/cases": ["get"],
-    "/evaluation-runs/{id}/cancel": ["post"],
-    "/evaluation-runs/{id}/execution-grant/revoke": ["post"],
-    "/evaluation-artifacts/{id}": ["get"],
-    "/evaluation-operations/metrics": ["get"]
+    "/evaluation-datasets": [
+      "get",
+      "post"
+    ],
+    "/evaluation-datasets/{id}": [
+      "get"
+    ],
+    "/evaluation-datasets/{id}/versions": [
+      "post"
+    ],
+    "/dataset-versions": [
+      "get"
+    ],
+    "/dataset-versions/{id}/cases": [
+      "get",
+      "post"
+    ],
+    "/dataset-versions/{id}/publish": [
+      "post"
+    ],
+    "/evaluators": [
+      "get",
+      "post"
+    ],
+    "/evaluators/{id}/versions": [
+      "post"
+    ],
+    "/evaluator-versions": [
+      "get"
+    ],
+    "/evaluator-versions/{id}": [
+      "get"
+    ],
+    "/evaluation-suites": [
+      "get",
+      "post"
+    ],
+    "/evaluation-suites/{id}/versions": [
+      "post"
+    ],
+    "/evaluation-suite-versions": [
+      "get"
+    ],
+    "/evaluation-suite-versions/{id}": [
+      "get"
+    ],
+    "/evaluation-runs": [
+      "post"
+    ],
+    "/versions/{id}/evaluation-runs": [
+      "get"
+    ],
+    "/evaluation-runs/{id}": [
+      "get"
+    ],
+    "/evaluation-runs/{id}/cases": [
+      "get"
+    ],
+    "/evaluation-runs/{id}/cancel": [
+      "post"
+    ],
+    "/evaluation-runs/{id}/execution-grant/revoke": [
+      "post"
+    ],
+    "/evaluation-artifacts/{id}": [
+      "get"
+    ],
+    "/evaluation-operations/metrics": [
+      "get"
+    ],
+    "/promotion-policies": [
+      "get",
+      "post"
+    ],
+    "/promotion-policies/{id}/detail": [
+      "get"
+    ],
+    "/promotion-policies/{id}/activate": [
+      "post"
+    ],
+    "/promotion-policies/{id}/revoke": [
+      "post"
+    ],
+    "/versions/{id}/governed-risk": [
+      "post"
+    ],
+    "/promotions/{id}/assess": [
+      "post"
+    ],
+    "/promotions/{id}/assessments": [
+      "get"
+    ],
+    "/promotions/{id}/readiness": [
+      "get"
+    ],
+    "/policy-assessments/{id}/detail": [
+      "get"
+    ],
+    "/versions/{id}/certificates": [
+      "get"
+    ],
+    "/certificates/{id}/detail": [
+      "get"
+    ],
+    "/certificates/{id}/revoke": [
+      "post"
+    ],
+    "/versions/{id}/certification-runs": [
+      "post"
+    ],
+    "/promotions/{id}/exceptions": [
+      "get"
+    ],
+    "/promotion-exceptions": [
+      "post"
+    ],
+    "/promotion-exceptions/{id}/approve": [
+      "post"
+    ],
+    "/promotion-exceptions/{id}/revoke": [
+      "post"
+    ],
+    "/agents/{id}/certification-limit": [
+      "put"
+    ]
   }
 }

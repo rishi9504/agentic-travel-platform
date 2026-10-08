@@ -75,6 +75,16 @@ class PolicyEvaluation(Record, Base):
     valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class PolicyEvaluationEvent(Record, Base):
+    __tablename__ = "policy_evaluation_events"
+    __table_args__ = (UniqueConstraint("assessment_id", "kind"),
+                     CheckConstraint("kind IN ('SUPERSEDED','INVALIDATED','EXPIRED')", name="ck_assessment_event_kind"),)
+    assessment_id: Mapped[str] = mapped_column(ForeignKey("policy_evaluations.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    actor: Mapped[str] = mapped_column(String(200))
+    replacement_id: Mapped[str | None] = mapped_column(ForeignKey("policy_evaluations.id"), nullable=True)
+
+
 class CertificationRecord(Record, Base):
     __tablename__ = "certification_records"
     request_id: Mapped[str] = mapped_column(ForeignKey("promotion_requests.id"), unique=True)

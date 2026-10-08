@@ -91,3 +91,10 @@ adapter when independent processes must honor one capacity budget. Do not add a 
 solely because the workload is asynchronous; measure claim contention and repair delay.
 
 Existing tests to locate: `test_authentication_refresh_has_distinct_physical_admissions`, `test_scheduler_skips_saturated_and_revoked_older_runs`, `test_reconciliation_finds_expired_lease_beyond_healthy_front_page`, and `test_substantial_run_completion_has_bounded_statement_count`. Inspect assertions, not just names; no new test execution is claimed by this documentation change.
+
+Task 005 closure reran these in the full 169-test PostgreSQL suite. Repair now
+increments evidence generation on replacement/withdrawal; it still owns no promotion
+authority. Approval locks the same run and rechecks content fingerprints before
+mutation. `test_postgres_repair_is_locked_against_final_approval` demonstrates the
+boundary. See [chapter 9](../09-policy-certification-decisions/README.md) for the
+ordered-lock failure drill and why calling governance from a worker would risk a cycle.

@@ -43,7 +43,8 @@ decision has a resource boundary.
 
 ## Current code and learning drill
 
-**Status:** Implemented scoped roles and independent production approval; automatic policy certification remains planned.
+**Status:** Implemented scoped roles and independently approved offline certification.
+Certification is issued atomically with final approval, never automatically by workers.
 
 Read [authorization.py](../../../services/studio_api/authorization.py), especially assignment_permissions and require_independent_approver.
 Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_rbac.py).
@@ -56,4 +57,10 @@ Inspect the relevant scenarios in [verification source](../../../services/studio
 
 After changing this component, record the exact new test names and the observed result here.
 
-Existing test to inspect: `test_same_identity_different_scopes_and_revocation`. This documentation update did not rerun it.
+Tests to inspect: `test_same_identity_different_scopes_and_revocation` and
+`test_production_exception_requires_two_independent_current_authorities` in
+[promotion closure tests](../../../services/studio_api/tests/test_promotion_closure.py).
+The Task 005 full run passed 169 PostgreSQL tests and 149 SQLite tests (20 skipped),
+including current-role rechecks and owner/requester separation. See
+[chapter 9](../09-policy-certification-decisions/README.md) for the exception exercise,
+exact transaction boundary and the cost of serialized governance.

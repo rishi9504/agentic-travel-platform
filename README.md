@@ -50,6 +50,40 @@ Start at the [documentation and learning map](docs/README.md). The [system desig
 
 The diagrams are stored as Mermaid source so GitHub renders them directly and they remain easy to edit.
 
+## Promotion policies and certification (Task 005)
+
+Studio now assesses stored evaluation evidence against immutable, activated policy
+versions. Final approval rechecks policy, evidence, time and independent reviewers;
+CERTIFIED approval issues its certificate in the same transaction. Workers cannot
+promote a version. STAGING/PRODUCTION require a currently valid certificate, but
+these lifecycle approvals do not deploy code or authorize production bindings.
+
+After migrations and the administrator/demo-role seeds below, explicitly create the
+seven deterministic promotion examples (no paid provider calls):
+
+```powershell
+docker compose exec -T studio_api python -m services.studio_api.seed_promotion --admin-subject reviewer
+# Or with the local Python environment and DATABASE_URL configured:
+.venv/Scripts/python.exe -m services.studio_api.seed_promotion --admin-subject reviewer
+```
+
+Run one form, not both. The command is repeatable and resumes an interrupted setup.
+Passing and hidden examples reach PRODUCTION; missing, failed, expired and revoked
+policy examples remain blocked. The exception example approves UAT using an actual
+time-bounded soft exception while preserving its historical FAIL. Demo policies
+activate platform selectors and are intended for a disposable local database.
+Expired/revoked assertions are not renewed by rerunning the seed; create a new
+candidate/version to demonstrate fresh certification.
+
+In Studio version detail, approve the frozen version's governed risk, publish and
+activate a policy before requesting a governed transition, assess its evidence,
+record the required independent reviews, and check approval readiness. Builders
+see only coarse hidden status; evaluators/admins can inspect permitted evidence
+and history. Repaired evidence requires a fresh assessment; rejected requests
+retain their history. See the [implementation/operations record](docs/design/005-promotion-policy-hidden-certification.md)
+and [worked policy lesson](docs/system-design-agent-mapping/09-policy-certification-decisions/README.md).
+Environment bindings and platform compatibility are next in Task 005.1.
+
 ## Run Studio locally
 
 Requires Docker Desktop with its Linux engine running. From the repository root:
@@ -274,15 +308,16 @@ The current task sequence is:
 004.1  Evaluation correctness + scale hardening DONE
 004.2  Evaluation distributed correctness       DONE
 004.3  Evaluation closure verification          DONE
-005    Promotion policies + hidden certification NEXT
+005    Promotion policies + hidden certification DONE (offline)
+005.1  Environment bindings + compatibility      NEXT
+005.2  Environment release + rollout/rollback    planned
 006    Super Agent runtime                       planned
 007    First travel vertical / Maps MCP          planned
 ```
 
-Task 005 is next. It will consume Task 004's immutable evidence for policy-driven
-promotion and hidden certification; Task 004 does not itself certify, promote,
-deploy or publish an AgentVersion. Task 005 must define evidence eligibility,
-approval and exception authority, and environment release/binding semantics before
-implementation. See `codex/README.md` for the canonical task index and
+Task 005 is complete for offline policy-driven promotion and hidden certification.
+Task 004 workers still cannot certify, promote, deploy or publish an AgentVersion.
+Task 005.1 is next for environment bindings and platform compatibility; 005.2
+will add environment release/rollout semantics. See `codex/README.md` for the canonical task index and
 `docs/architecture/07-roadmap.md` for scope.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.

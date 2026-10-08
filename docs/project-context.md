@@ -56,3 +56,15 @@ Demo thresholds and attempt budgets are configurable examples.
 Update this ledger after a material decision. Put detailed rationale in the linked task
 design/ADR and actual behavior in its implementation record. Do not paste sensitive
 credentials, proprietary workplace details or full chat transcripts into the repository.
+
+## Task 005 closure — 2026-10-08
+
+Offline policy/certification is implemented and locally verified; next is 005.1.
+The [implementation record](design/005-promotion-policy-hidden-certification.md#post-implementation-record)
+documents the exact boundary: pinned policies, transactional approval rechecks,
+append-only observations, scoped exceptions, hidden limits, identity-isolated Studio
+views, deterministic seeds and migration recovery. Global governance serialization
+is an intentional v1 correctness trade-off; no distributed policy engine or runtime
+traffic control is claimed. Certificate renewal and finer-grained lock sharding remain
+future work. Current results: 169 PostgreSQL tests; 149 SQLite tests plus 20 skips;
+15 frontend tests and build passed. These are local observations, not remote CI.

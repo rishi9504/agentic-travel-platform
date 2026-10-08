@@ -158,12 +158,13 @@ it separate instead of overloading it with stage reviews preserves the bootstrap
 history response's `decision` field and the one-terminal-decision invariant.
 History now also includes a `reviews` array. All old decisions remain untouched.
 
-The only added review policy is a conservative veto: any REJECTED stage review
-blocks ordinary final approval. Super Admins may explicitly accept this risk with
-`override_reason` on an APPROVED final decision. This emits `policy.override` in
-the same transaction; immutable configuration, lifecycle order, archived-agent
-checks and production independence remain mandatory. No stage quorum, automatic
-certification, required-stage scheduling or full policy engine is implemented.
+Any REJECTED stage review blocks approval. Task 005 governed transitions require
+a new request after rejection; the legacy `override_reason` is retained only for
+bootstrap/administrative review handling and cannot waive governed policy gates.
+An authorized explicit APPROVED review remains mandatory for DEV bootstrap.
+Configured stages require distinct, currently authorized independent reviewers.
+CERTIFIED, STAGING and PRODUCTION final approvers cannot be the requester, any
+request-time owner or a current owner, even if they also hold SUPER_ADMIN.
 
 Version/request row locks serialize submissions, reviews and final decisions.
 Reviews, final decisions, role mutations and their audit events commit atomically.
@@ -181,8 +182,30 @@ Reviews, final decisions, role mutations and their audit events commit atomicall
 | POST `/promotions/{id}/decision` | Existing final decision API; optional `override_reason` |
 | POST `/versions/{id}/evaluations/{kind}` | Permission-checked visible/certification/hidden hooks returning NOT_IMPLEMENTED |
 
-Rollback permission is reserved for a future implementation; there is no rollback
-or runtime endpoint in this task. No API can record hidden certification as passed.
+Rollback permission is reserved for a future implementation. Legacy evaluation
+hooks still return NOT_IMPLEMENTED. Task 005 uses the asynchronous evaluation
+runner and deterministic evidence assessment; no request can supply a passing score.
+
+### Task 005 permissions and hidden boundaries
+
+SUPER_ADMIN manages policy/risk, exceptions and certificate revocation. EVALUATOR
+may assess policy and submit hidden runs, but cannot issue the final approval.
+`promotion.policy.read`, `promotion.assess`, `promotion.policy.manage`,
+`promotion.exception.manage`, `certification.read` and `certification.revoke`
+are centralized in `authorization.py`. Existing resource scopes still apply.
+
+Soft exceptions bind an assessment, exact gates, fingerprint and expiry. Production
+requires a second currently authorized identity independent of the issuer,
+requester and owners. Missing evidence, stale provenance, authorization and safety
+failures cannot be waived. Exception grants are rechecked at final approval.
+
+Hidden submissions are limited across all identities and versions of an agent:
+three accepted launches per rolling day by default. Privileged configuration is
+audited; a replayed idempotency key consumes no new attempt. New policy/assessment/
+certificate summaries omit scores, thresholds, counts and evidence identities;
+detail and exception expansions require explicit privileged authority. New audit
+payloads contain scope/classification only. Studio also discards query caches and
+detail state when changing identities.
 
 ### First administrator and upgrades
 

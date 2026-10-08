@@ -46,7 +46,8 @@ evaluation vendor.
 
 ## Current code and learning drill
 
-**Status:** Implemented immutable evaluation resources and QualityObservations; Task 005 adds policy decisions.
+**Status:** Implemented evaluation resources and QualityObservations; Task 005 now
+consumes their authoritative metrics through versioned deterministic policy decisions.
 
 Read [evaluation_worker.py](../../../services/studio_api/evaluation_worker.py), especially _aggregate and _finish_if_ready.
 Inspect the relevant scenarios in [verification source](../../../services/studio_api/tests/test_evaluation.py).
@@ -59,4 +60,10 @@ Inspect the relevant scenarios in [verification source](../../../services/studio
 
 After changing this component, record the exact new test names and the observed result here.
 
-Existing test to inspect: `test_target_failure_retries_are_bounded_and_partial_denominator_is_explicit`. This documentation update did not rerun it.
+Tests to inspect: `test_target_failure_retries_are_bounded_and_partial_denominator_is_explicit`,
+`test_pure_policy_boundaries` and `test_noncompleted_authoritative_runs_cannot_pass`.
+The latter lives in [promotion closure tests](../../../services/studio_api/tests/test_promotion_closure.py).
+Task 005's full run passed 169 PostgreSQL tests and 149 SQLite tests (20 skipped).
+Repair increments `EvaluationRun.evidence_revision`; approval also fingerprints the
+metric content/provenance so a stable run ID cannot hide replacement. The reason,
+lock cost, alternative and repair dry run are in [chapter 9](../09-policy-certification-decisions/README.md).

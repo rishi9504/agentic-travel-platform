@@ -16,7 +16,7 @@ from .models import (Agent, AgentManifestRecord, AgentVersion, CaseExecution, Da
 from .promotion_models import (GovernanceLock, PromotionPolicy, PromotionPolicyVersion, PolicyActivation,
     GovernedRisk, PromotionBinding, PolicyEvaluation, CertificationRecord, CertificationEvent,
     PromotionException, CertificationAttempt, CertificationLimit)
-from .promotion_models import PromotionReceipt
+from .promotion_models import PromotionReceipt, PolicyEvaluationEvent
 from .promotion_policy import PolicyDocument, evaluate
 
 GOVERNED = {"UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION"}
@@ -95,7 +95,7 @@ def publish_policy(db, actor, name, document):
                     "attempts.retry": ("attempts", "SUM")}
         for gate in group.gates:
             expected = (None, "MEAN") if gate.metric in keys else builtins.get(gate.metric)
-            if gate.metric == "cost.estimated": expected = (gate.unit, "SUM") if gate.unit else None
+            if gate.metric == "cost.estimated": expected = ("USD", "SUM")
             if not expected or (gate.unit, gate.aggregation) != expected: _fail("POLICY_METRIC_INVALID", 422)
             if any(ev.metric_key == gate.metric and (ev.severity == "CRITICAL" or ev.family == "SAFETY") for ev in evaluators) and gate.overridable:
                 _fail("SAFETY_EXCEPTION_FORBIDDEN", 422)
@@ -227,6 +227,8 @@ def assess(db, actor, request_id, now=None):
     supplied_now = now
     now = now or utcnow()
     request, version = _request(db, request_id, actor, "promotion.assess")
+    previous = db.scalar(select(PolicyEvaluation).where(PolicyEvaluation.request_id == request.id)
+                         .order_by(PolicyEvaluation.created_at.desc(), PolicyEvaluation.id.desc()).limit(1))
     policy = _policy(db, request, version)
     digest = target_digest(db, version)
     evidence, gates, outcome, hidden = {}, [], "INCOMPLETE", False
@@ -258,6 +260,8 @@ def assess(db, actor, request_id, now=None):
         outcome=outcome, target_digest=digest, fingerprint=fingerprint, evidence=evidence, gates=gates,
         hidden=bool(hidden), valid_until=valid_until, created_at=now)
     db.add(assessment); _audit(db, actor, "promotion.assessed", assessment, version.agent_id)
+    if previous:
+        _assessment_event(db, previous, "SUPERSEDED", actor.name, assessment.id)
     return assessment
 
 
@@ -267,6 +271,8 @@ def _independent(db, actor_name, agent, request):
 
 def _fresh_assessment(db, assessment, version, policy, now):
     if not policy or assessment.policy_version_id != policy.id or now >= aware(assessment.valid_until): return False
+    if db.scalar(select(PolicyEvaluationEvent.id).where(PolicyEvaluationEvent.assessment_id == assessment.id,
+                 PolicyEvaluationEvent.kind.in_(["SUPERSEDED", "INVALIDATED", "EXPIRED"]))): return False
     document = PolicyDocument.model_validate(policy.document)
     snapshot = _evidence(db, version, document, _selection(assessment.evidence))
     outcome, gates = evaluate(document, snapshot, now)
@@ -276,6 +282,8 @@ def _fresh_assessment(db, assessment, version, policy, now):
 
 def _effective_certificate(db, certificate, version, now):
     if certificate.revoked_at or now >= aware(certificate.expires_at): return False
+    if db.scalar(select(CertificationEvent.id).where(CertificationEvent.certificate_id == certificate.id,
+                 CertificationEvent.kind == "INVALIDATED")): return False
     assessment = db.get(PolicyEvaluation, certificate.assessment_id)
     request = db.get(PromotionRequest, assessment.request_id)
     policy = _policy(db, request, version)
@@ -302,7 +310,7 @@ def _exceptions_cover(db, assessment, request, agent, now):
     return failing <= covered
 
 
-def authorize_approval(db, actor, request, version, agent, now=None):
+def authorize_approval(db, actor, request, version, agent, now=None, *, issue=True):
     """Called only while domain.decide retains governance/version/request/agent locks."""
     if request.target == "DEPRECATED": return
     reviews = list(db.scalars(select(PromotionReview).where(PromotionReview.request_id == request.id)))
@@ -341,7 +349,7 @@ def authorize_approval(db, actor, request, version, agent, now=None):
         return index == len(candidates_by_stage) or any(match(index + 1, used | {name}) for name in candidates_by_stage[index] if name not in used)
     if not match(0, set()): _fail("INDEPENDENT_REVIEWS_REQUIRED")
     if not _exceptions_cover(db, assessment, request, agent, now): _fail("POLICY_BLOCKED")
-    if request.target == "CERTIFIED":
+    if request.target == "CERTIFIED" and issue:
         certificate = CertificationRecord(request_id=request.id, version_id=version.id, assessment_id=assessment.id,
             issued_by=actor.name, target_digest=assessment.target_digest, fingerprint=assessment.fingerprint,
             scope={"context": "OFFLINE_V1", "binding_assertion": None, "release_assertion": None},
@@ -360,6 +368,8 @@ def create_exception(db, actor, assessment_id, gate_ids, reason, expires_at):
     if not _independent(db, actor.name, agent, request): _fail("INDEPENDENT_APPROVER_REQUIRED", 403)
     policy = _policy(db, request, version)
     if not policy or not policy.document["allow_exceptions"]: _fail("EXCEPTION_FORBIDDEN")
+    _lock_runs(db, _run_ids(PolicyDocument.model_validate(policy.document), _selection(assessment.evidence)))
+    if not _fresh_assessment(db, assessment, version, policy, utcnow()): _fail("ASSESSMENT_STALE")
     allowed = {g["id"] for g in assessment.gates if g["status"] == "FAIL" and not g["hard"]}
     if not gate_ids or not set(gate_ids) <= allowed or any(g["hard"] and g["status"] != "PASS" for g in assessment.gates): _fail("EXCEPTION_FORBIDDEN")
     now = utcnow()
@@ -378,6 +388,11 @@ def approve_exception(db, actor, id):
     agent = domain.get(db, Agent, version.agent_id)
     if actor.name == row.issued_by or not _independent(db, actor.name, agent, request): _fail("SECOND_INDEPENDENT_APPROVER_REQUIRED", 403)
     if row.revoked_at or utcnow() >= aware(row.expires_at): _fail("EXCEPTION_EXPIRED")
+    assessment = db.get(PolicyEvaluation, row.assessment_id)
+    policy = _policy(db, request, version)
+    if not policy: _fail("GOVERNED_POLICY_REQUIRED")
+    _lock_runs(db, _run_ids(PolicyDocument.model_validate(policy.document), _selection(assessment.evidence)))
+    if not _fresh_assessment(db, assessment, version, policy, utcnow()): _fail("ASSESSMENT_STALE")
     if row.approved_by and row.approved_by != actor.name: _fail("EXCEPTION_ALREADY_APPROVED")
     row.approved_by = actor.name; _audit(db, actor, "promotion.exception.approved", row, agent.id)
     return row
@@ -403,7 +418,39 @@ def certificate_status(db, row, version, now=None):
     now = now or utcnow()
     if row.revoked_at: return "REVOKED"
     if now >= aware(row.expires_at): return "EXPIRED"
-    return "VALID" if _effective_certificate(db, row, version, now) else "INVALIDATED"
+    if _effective_certificate(db, row, version, now): return "VALID"
+    observe_assessment(db, assessment, db.get(PromotionRequest, assessment.request_id), version, now)
+    if not db.scalar(select(CertificationEvent.id).where(CertificationEvent.certificate_id == row.id,
+                     CertificationEvent.kind == "INVALIDATED")):
+        db.add(CertificationEvent(certificate_id=row.id, kind="INVALIDATED", actor="system:promotion",
+                                 reason="Assertion no longer satisfies current authority or evidence"))
+    return "INVALIDATED"
+
+
+def _assessment_event(db, row, kind, actor="system:promotion", replacement_id=None):
+    # Caller retains the governance lock. Observation time is not the mutation time.
+    if not db.scalar(select(PolicyEvaluationEvent.id).where(PolicyEvaluationEvent.assessment_id == row.id,
+                     PolicyEvaluationEvent.kind == kind)):
+        db.add(PolicyEvaluationEvent(assessment_id=row.id, kind=kind, actor=actor, replacement_id=replacement_id))
+
+
+def observe_assessment(db, row, request, version, now=None):
+    """Append a durable observation without changing the historical gate outcomes.
+
+    Caller locks governance and the union of relevant runs first. Workers never
+    write policy/certificate history. Failed transactions do not publish events.
+    """
+    now = now or utcnow()
+    if not row.policy_version_id: return "INCOMPLETE"
+    if now >= aware(row.valid_until):
+        _assessment_event(db, row, "EXPIRED")
+        return "EXPIRED"
+    if db.scalar(select(PolicyEvaluationEvent.id).where(PolicyEvaluationEvent.assessment_id == row.id,
+                 PolicyEvaluationEvent.kind == "SUPERSEDED")): return "INCOMPLETE"
+    if not _fresh_assessment(db, row, version, _policy(db, request, version), now):
+        _assessment_event(db, row, "INVALIDATED")
+        return "INCOMPLETE"
+    return row.outcome
 
 
 def reserve_hidden_attempt(db, actor, version, key, fingerprint, now=None):

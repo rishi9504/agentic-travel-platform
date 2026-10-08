@@ -120,7 +120,7 @@ def request_promotion(db, id, target, actor):
     return request
 
 
-def decide(db, id, outcome, reason, actor, override_reason=None):
+def decide(db, id, outcome, reason, actor, override_reason=None, *, preview=False):
     from . import promotion_domain as promotion
     promotion.lock_governance(db)
     # Always lock version before request, matching submission's locking order.
@@ -151,7 +151,8 @@ def decide(db, id, outcome, reason, actor, override_reason=None):
             raise DomainError("A rejected review requires an explicit policy override")
         if rejected_review and request.target in promotion.GOVERNED:
             raise DomainError("A rejected review requires a new promotion request")
-        promotion.authorize_approval(db, actor, request, version, agent)
+        promotion.authorize_approval(db, actor, request, version, agent, issue=not preview)
+        if preview: return request
         version.state = request.target
         if request.target == "DEPRECATED":
             entries = db.scalars(select(CapabilityRegistryEntry).where(

@@ -6,9 +6,9 @@ from pydantic import Field
 from sqlalchemy import select
 from . import authorization as auth, domain, promotion_domain as promotion, evaluation_domain
 from .evaluation_api import values
-from .models import AgentVersion, PromotionRequest
+from .models import Agent, AgentVersion, PromotionRequest
 from .promotion_models import (PromotionPolicyVersion, PolicyEvaluation, CertificationRecord, CertificationEvent,
-    PromotionException, CertificationLimit)
+    PromotionException, CertificationLimit, PolicyEvaluationEvent)
 from .promotion_policy import Strict, PolicyDocument
 
 
@@ -64,6 +64,14 @@ class AssessmentDetail(AssessmentSummary):
     evidence: dict
     gates: list[dict]
     valid_until: datetime
+    original_outcome: str
+    events: list[dict]
+
+
+class ApprovalReadiness(Strict):
+    can_approve: bool
+    blocker: str | None
+    required_reviews: list[str]
 
 
 class CertificateSummary(Strict):
@@ -91,14 +99,28 @@ def create_router(session, principal):
 
     def summary(db, actor, row, request, version):
         restricted = row.hidden and "evaluation.hidden.detail.read" not in auth.permissions(db, actor, version.agent_id)
-        status = row.outcome
-        if promotion.utcnow() >= promotion.aware(row.valid_until): status = "EXPIRED"
-        policy = promotion._policy(db, request, version)
+        policy = db.get(PromotionPolicyVersion, row.policy_version_id) if row.policy_version_id else None
         if policy:
             promotion._lock_runs(db, promotion._run_ids(PolicyDocument.model_validate(policy.document), promotion._selection(row.evidence)))
-            if not promotion._fresh_assessment(db, row, version, policy, promotion.utcnow()): status = "INCOMPLETE" if status != "EXPIRED" else status
-        elif row.policy_version_id: status = "INCOMPLETE"
+        status = promotion.observe_assessment(db, row, request, version)
         return {"id": row.id, "request_id": row.request_id, "status": status, "restricted": restricted}
+
+    @router.get("/promotions/{id}/readiness", response_model=ApprovalReadiness)
+    def readiness(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
+        promotion.lock_governance(db)
+        request = db.get(PromotionRequest, id)
+        if not request: raise domain.DomainError("Resource not found", 404)
+        version = version_read(db, actor, request.version_id)
+        required = []
+        # Required review stages are only expanded for privileged readers.
+        if "evaluation.hidden.detail.read" in auth.permissions(db, actor, version.agent_id):
+            policy = promotion._policy(db, request, version)
+            if policy: required = policy.document["required_reviews"]
+        try:
+            domain.decide(db, id, "APPROVED", "Readiness preview", actor, preview=True)
+        except domain.DomainError as exc:
+            return {"can_approve": False, "blocker": exc.message, "required_reviews": required}
+        return {"can_approve": True, "blocker": None, "required_reviews": required}
 
     @router.post("/promotion-policies", response_model=PolicySummary, status_code=201)
     def publish(body: PolicyInput, idempotency_key: str = Header(min_length=1, max_length=200), db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -165,8 +187,13 @@ def create_router(session, principal):
         promotion.lock_governance(db)
         row, request, version = assessment_read(db, actor, id)
         if row.hidden: auth.require(db, actor, "evaluation.hidden.detail.read", version.agent_id)
-        return {**summary(db, actor, row, request, version), "policy_version_id": row.policy_version_id,
-                "fingerprint": row.fingerprint, "evidence": row.evidence, "gates": row.gates, "valid_until": promotion.aware(row.valid_until)}
+        result = summary(db, actor, row, request, version)
+        events = db.scalars(select(PolicyEvaluationEvent).where(PolicyEvaluationEvent.assessment_id == id)
+                            .order_by(PolicyEvaluationEvent.created_at).limit(100))
+        return {**result, "policy_version_id": row.policy_version_id,
+                "fingerprint": row.fingerprint, "evidence": row.evidence, "gates": row.gates,
+                "valid_until": promotion.aware(row.valid_until), "original_outcome": row.outcome,
+                "events": [values(event) for event in events]}
 
     @router.post("/versions/{id}/certification-runs", status_code=202)
     def launch(id: str, body: CertificationLaunchInput, idempotency_key: str = Header(min_length=1, max_length=200), db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -203,11 +230,13 @@ def create_router(session, principal):
 
     @router.get("/certificates/{id}/detail")
     def certificate_detail(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
+        promotion.lock_governance(db)
         row = db.get(CertificationRecord, id)
         if not row: raise domain.DomainError("Resource not found", 404)
         version = version_read(db, actor, row.version_id, "evaluation.hidden.detail.read")
+        status = promotion.certificate_status(db, row, version)
         events = db.scalars(select(CertificationEvent).where(CertificationEvent.certificate_id == id).order_by(CertificationEvent.created_at).limit(100))
-        return {**values(row), "events": [values(event) for event in events]}
+        return {**values(row), "status": status, "events": [values(event) for event in events]}
 
     @router.post("/certificates/{id}/revoke")
     def revoke_certificate(id: str, body: ReasonInput, db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -231,7 +260,11 @@ def create_router(session, principal):
         request = db.get(PromotionRequest, id)
         if not request: raise domain.DomainError("Resource not found", 404)
         version = version_read(db, actor, request.version_id, "promotion.exception.manage")
-        return [values(row) for row in db.scalars(select(PromotionException).where(PromotionException.request_id == id).order_by(PromotionException.created_at).offset(offset).limit(limit))]
+        agent = db.get(Agent, version.agent_id)
+        return [{**values(row), "can_approve": bool(request.status == "PENDING" and not row.approved_by
+                 and not row.revoked_at and promotion.utcnow() < promotion.aware(row.expires_at)
+                 and actor.name != row.issued_by and promotion._independent(db, actor.name, agent, request))}
+                for row in db.scalars(select(PromotionException).where(PromotionException.request_id == id).order_by(PromotionException.created_at).offset(offset).limit(limit))]
 
     @router.post("/promotion-exceptions/{id}/revoke")
     def revoke_exception(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
