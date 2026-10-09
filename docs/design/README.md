@@ -21,8 +21,8 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 | 004.3 | [`codex/004.3-evaluation-closure-verification.md`](../../codex/004.3-evaluation-closure-verification.md) | [`004.3-evaluation-closure-verification.md`](004.3-evaluation-closure-verification.md) | Implemented and locally verified on SQLite/PostgreSQL; frontend and Compose checks passed |
 
 | 005 | [Prompt](../../codex/005-promotion-policies-hidden-certification.md) | [Design](005-promotion-policy-hidden-certification.md) | Done; offline scope, actual results and limits in design record |
-| 005.1 | [Prompt](../../codex/005.1-environment-bindings-platform-compatibility.md) | [Design](005.1-environment-bindings-platform-compatibility.md) | Ready after 005 |
-| 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | Ready after 005.1 |
+| 005.1 | [Prompt](../../codex/005.1-environment-bindings-platform-compatibility.md) | [Design](005.1-environment-bindings-platform-compatibility.md) | Done; binding control-plane and compatibility locally verified |
+| 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | Next; ready to start |
 
 ## Required sections for future design notes
 

@@ -12,8 +12,8 @@
 004.2 Evaluation Distributed Correctness Closure  DONE
 004.3 Evaluation Closure Verification             DONE
 005  Promotion Policies + Hidden Certification    DONE (offline scope)
-005.1 Environment Bindings + Compatibility         READY after 005
-005.2 Environment Release + Rollout + Rollback      READY after 005.1
+005.1 Environment Bindings + Compatibility         DONE (control-plane)
+005.2 Environment Release + Rollout + Rollback      NEXT
 006  Super Agent Runtime                          PLANNED
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
@@ -124,7 +124,7 @@ The promotion phase has three ordered implementation checkpoints:
 2. [005.1](../../codex/005.1-environment-bindings-platform-compatibility.md): environment-specific MCP/data bindings, certification context, independently pinned Studio/runtime releases and compatibility.
 3. [005.2](../../codex/005.2-environment-release-rollout-rollback.md): release records, registry migration, local rollout/smoke checks and rollback.
 
-Task 005 is complete for offline policy/certification (169 PostgreSQL tests; 149 SQLite tests with 20 PostgreSQL-only skips; 15 frontend tests; build, migrations/drift and Compose checks passed). The design record documents actual APIs, append-only history, recovery and limits. Next is 005.1; READY still means authored instructions for subsequent tasks. Real cloud deployment and runtime traffic enforcement remain later work. Finish all three checkpoints before Task 006.
+Task 005 is complete for offline policy/certification (169 PostgreSQL tests; 149 SQLite tests with 20 PostgreSQL-only skips; 15 frontend tests; build, migrations/drift and Compose checks passed). The design record documents actual APIs, append-only history, recovery and limits. 005.1 is also complete for immutable bindings, independent platform selection, pinned evaluation context and certification context assertions. Its full PostgreSQL run passed 197 tests; final additions passed 10 focused PostgreSQL checks. SQLite passed 174 with 23 skips plus 7 focused final checks; all 19 frontend tests and build passed. See the [005.1 record](../design/005.1-environment-bindings-platform-compatibility.md#final-local-validation). Next is 005.2; READY still means authored instructions for subsequent tasks. Real cloud deployment and runtime traffic enforcement remain later work. Finish all three checkpoints before Task 006.
 
 ## Task 006 — Super Agent Runtime
 

@@ -68,3 +68,26 @@ is an intentional v1 correctness trade-off; no distributed policy engine or runt
 traffic control is claimed. Certificate renewal and finer-grained lock sharding remain
 future work. Current results: 169 PostgreSQL tests; 149 SQLite tests plus 20 skips;
 15 frontend tests and build passed. These are local observations, not remote CI.
+
+
+## Task 005.1 closure - 2026-10-09
+
+Environment binding/set versions, privileged assurance, explicit generation-checked selections
+of independent Studio/runtime digests, compatibility resolution, pinned evaluation context
+and separate certification context assertions are implemented. BOUND_V1 policy activation is
+agent-scoped; final approvals recheck current context and exact evidence under governance and
+sorted run locks. Existing OFFLINE_V1 fingerprints and NULL-context history are preserved.
+Existing agent scope substitutes for unavailable tenant/project entities; it is not a newly
+implemented multi-tenant model. Local fake operation limits and recorded attestations do not
+prove remote identity/document enforcement. Computed context invalidation has no permanent
+observation record; revocation persists. Secret resolution, network/IAM, real MCP adapters,
+cloud deployment and runtime traffic control remain deferred.
+
+Observed checks: full PostgreSQL 197 passed; final additions 10 focused checks passed;
+full SQLite 174 passed / 23 skipped; final additions 7 focused checks passed; 19 frontend
+checks and typecheck/build passed. Migration drift, round-trip and populated legacy evidence/
+certificate preservation, all three binding races, Compose and diff checks passed.
+See the [implementation record](design/005.1-environment-bindings-platform-compatibility.md#post-implementation-record),
+[chapter 10](system-design-agent-mapping/10-environment-bindings-compatibility/README.md) and
+[ADR 005](adrs/005-immutable-environment-context.md) for rationale and failure exercises.
+Task 005.2 is next; no 005.2 or 006 implementation is claimed.

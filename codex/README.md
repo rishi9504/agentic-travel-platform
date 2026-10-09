@@ -18,23 +18,20 @@ trade-offs and known limitations.
 | 004.2 | DONE | Distributed mechanisms implemented; remaining adversarial review findings closed by 004.3 |
 | 004.3 | DONE | Physical-call admission, evaluator contracts, runnable scheduling, incremental completion and repair verified locally on SQLite and PostgreSQL |
 | 005 | DONE — offline promotion policy and certification verified | [Promotion policies and hidden certification](005-promotion-policies-hidden-certification.md) |
-| 005.1 | READY after 005 | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
-| 005.2 | READY after 005.1 | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
+| 005.1 | DONE - binding context and compatibility locally verified | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
+| 005.2 | NEXT - ready to start | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
 | 006 | PLANNED | Super Agent runtime |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 
 ## Next task
 
-Task 005 is complete for offline evidence and certification. Start Task 005.1
-for environment bindings and platform compatibility; do not skip ahead to runtime.
-Task 004.3's physical-call admission, external-evaluator deadline,
-scheduler, completion-complexity, repair-batching and stale-materializer checks pass.
-See the [validation record](../docs/design/004.3-evaluation-closure-verification.md).
-See [Task 005 closure](005-promotion-policies-hidden-certification.md), then read
-[Task 005.1](005.1-environment-bindings-platform-compatibility.md) and its companion design.
-Run 005, 005.1 and 005.2 in order, verifying each checkpoint before proceeding to Task 006.
-READY means the prompt is authored; only 005 is complete in the promotion phase.
-Tasks 005.1 and 005.2 remain independently verified future checkpoints.
+Task 005 and Task 005.1 are complete for offline certification and environment context.
+Start [Task 005.2](005.2-environment-release-rollout-rollback.md) for environment release,
+rollout and rollback; read its companion design and chapter 11 before implementation.
+See the [005.1 validation record](../docs/design/005.1-environment-bindings-platform-compatibility.md#final-local-validation).
+Real remote authorization/deployment and runtime traffic enforcement remain absent.
+005.2 is an independently verified checkpoint before Task 006. READY means a prompt
+is authored, not implemented. Do not skip the release checkpoint.
 
 ## Important
 

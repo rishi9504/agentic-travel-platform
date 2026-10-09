@@ -9,4 +9,4 @@ Supersede a record explicitly when its choice changes.
 - [Immutable certification assertion with current validity](003-certification-snapshot-validity.md) — Implemented OFFLINE_V1 with separate binding context assertions in 005.1.
 - [Separate lifecycle approval, environment release and exposure](004-release-and-traffic.md) — Recommended for 005.2; not yet implemented.
 
-- [Immutable environment context and explicit platform selection](005-immutable-environment-context.md) ? Implemented control-plane in 005.1; remote enforcement deferred.
+- [Immutable environment context and explicit platform selection](005-immutable-environment-context.md) - Implemented control-plane in 005.1; remote enforcement deferred.

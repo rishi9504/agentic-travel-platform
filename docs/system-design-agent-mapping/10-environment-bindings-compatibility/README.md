@@ -112,3 +112,15 @@ for results, API/Studio flows, migration recovery and explicitly deferred adapte
 Use an external configuration or secret system when operations need it, retaining immutable
 reference identities. Ask: "Which component chooses the endpoint, which authorizes the
 operation, and which stores the secret?" Three separate answers make the boundary clear.
+
+
+## Observed local closure - 2026-10-09
+
+Full PostgreSQL regression: 197 passed without skips; final populated migration, contract,
+production assurance and metric additions passed 10 focused checks. Full SQLite regression:
+174 passed with 23 PostgreSQL-only skips; final additions passed 7 focused checks. All 19
+frontend tests, typecheck/build, migration drift/round-trip/populated recovery, Compose and
+diff checks passed. These counts describe the actual runs; the full regression collected
+before five additional checks, which were subsequently covered by the focused commands.
+This completes the control-plane task; 005.2 release execution is next. Remote enforcement
+and deployment remain explicitly deferred.
