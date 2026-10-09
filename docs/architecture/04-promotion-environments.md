@@ -54,3 +54,16 @@ cannot establish permission for a later mutation. Invalidation observations and
 assessment supersession append history; historical PASS/FAIL remains immutable.
 Observations are recorded on authorized status/detail reads, not by workers or
 background traffic controllers. See [the lock and recovery record](../design/005-promotion-policy-hidden-certification.md#post-implementation-record).
+
+
+## Binding-aware authority (Task 005.1)
+
+BOUND_V1 policies pin an environment selection revision. Agent-specific activation avoids
+replacing another agent's context policy. Current compatibility and attestation evidence are
+included in the assessment fingerprint; STAGING/PRODUCTION approval additionally requires a
+currently valid separate context assertion. Selecting a new binding/platform revision or
+revoking assurance makes the old approval stale. Historical offline policies/certificates
+remain usable only within their explicitly offline claim; lifecycle approval still does not
+deploy or grant remote access. 005.2 must consume context validity for release intent.
+The [binding record](../design/005.1-environment-bindings-platform-compatibility.md#post-implementation-record)
+explains exact run locking, snapshot preservation and the conservative generation rule.

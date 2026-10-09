@@ -1,6 +1,6 @@
 # System Overview
 
-**Status:** This diagram is the target architecture. Studio/registry/evaluation foundations exist through 004.3; policy certification, runtime orchestration, online evaluation and travel integration are not all implemented. See the task index for status.
+**Status:** This diagram is the target architecture. Studio/registry/evaluation foundations, offline policy certification and environment context exist through 005.1; release execution, runtime orchestration, online evaluation and travel integration remain planned. See the task index for status.
 
 ```mermaid
 flowchart LR

@@ -27,3 +27,11 @@ export interface PolicySummary { id: string; number: number; status: string }
 export interface AssessmentSummary { id: string; request_id: string; status: string; restricted: boolean }
 export interface AssessmentDetail extends AssessmentSummary { original_outcome: string; events: {id: string; kind: string; created_at: string; replacement_id: string | null}[]; policy_version_id: string | null; fingerprint: string; evidence: Record<string, unknown>; gates: {id: string; status: string; reason: string; hard: boolean; value?: string; threshold?: string}[]; valid_until: string }
 export interface CertificateSummary { id: string; version_id: string; status: string; expires_at: string }
+
+export type BindingEnvironment = "DEV" | "UAT" | "STAGING" | "PROD";
+export interface BindingSummary { id: string; dependency: string; environment: BindingEnvironment; number: number; status: string; allowed_operations: string[]; assurance: string }
+export interface BindingSetSummary { id: string; environment: BindingEnvironment; number: number; status: string; required_capabilities: string[] }
+export interface PlatformSummary { id: string; component: "STUDIO" | "RUNTIME"; artifact_digest: string; tag: string; status: string; capabilities: string[] }
+export interface EnvironmentSelection { id: string; generation: number; binding_set_id: string; studio_release_id: string; runtime_release_id: string; enabled_capabilities: string[] }
+export interface BindingValidation { id: string; revision_id: string; outcome: string; blockers: string[]; expires_at: string }
+export interface ContextAssertion { id: string; revision_id: string; status: string; expires_at: string }

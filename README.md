@@ -82,7 +82,24 @@ see only coarse hidden status; evaluators/admins can inspect permitted evidence
 and history. Repaired evidence requires a fresh assessment; rejected requests
 retain their history. See the [implementation/operations record](docs/design/005-promotion-policy-hidden-certification.md)
 and [worked policy lesson](docs/system-design-agent-mapping/09-policy-certification-decisions/README.md).
-Environment bindings and platform compatibility are next in Task 005.1.
+Task 005.1 adds immutable environment bindings, independently selected Studio/runtime
+releases, compatibility checks, pinned evaluation context and separate certification context
+assertions. Studio version detail provides logical views and privileged management controls.
+Physical references remain restricted, and the local adapter only simulates operations.
+See the [binding implementation and learning record](docs/design/005.1-environment-bindings-platform-compatibility.md)
+and [ADR 005](docs/adrs/005-immutable-environment-context.md).
+
+To create the five repeatable local binding scenarios after migrations/role seeding:
+
+```powershell
+.venv/Scripts/python.exe -m services.studio_api.seed_bindings --admin-subject reviewer
+```
+
+Use a disposable local database configured through DATABASE_URL. The examples cover sandbox
+tickets, authorized shared retrieval, changed operation scope, expired equivalence and an
+incompatible runtime. Attestations are fixture evidence, not actual remote authorization.
+The current agent is the scope boundary; remote identity/secret resolution and deployment
+adapters remain absent.
 
 ## Run Studio locally
 

@@ -80,6 +80,11 @@ def approve_risk(db, actor, version_id, risk):
 def publish_policy(db, actor, name, document):
     lock_governance(db); auth.require(db, actor, "promotion.policy.manage")
     policy = PolicyDocument.model_validate(document)
+    if policy.context == "BOUND_V1":
+        from .binding_models import EnvironmentSelectionRevision
+        revision = db.get(EnvironmentSelectionRevision, policy.context_revision_id)
+        expected = {"UAT_READY": "UAT", "CERTIFIED": "UAT", "STAGING": "STAGING", "PRODUCTION": "PROD"}[policy.target]
+        if not revision or revision.environment != expected: _fail("POLICY_CONTEXT_ENVIRONMENT_INVALID", 422)
     for group in policy.evidence:
         dataset = db.get(DatasetVersion, group.dataset_version_id)
         suite = db.get(EvaluationSuiteVersion, group.suite_version_id)
@@ -114,6 +119,10 @@ def activate_policy(db, actor, id, invalidate_previous=False):
     policy = domain.get(db, PromotionPolicyVersion, id)
     if policy.revoked_at: _fail("POLICY_REVOKED")
     key = f"{policy.document['target']}:{policy.document['risk']}"
+    if policy.document["context"] == "BOUND_V1":
+        from .binding_models import EnvironmentSelectionRevision
+        revision = db.get(EnvironmentSelectionRevision, policy.document["context_revision_id"])
+        key += ":" + revision.agent_id
     row = db.get(PolicyActivation, key)
     if row:
         if invalidate_previous and row.policy_version_id != id:
@@ -136,7 +145,11 @@ def revoke_policy(db, actor, id):
 def bind_request(db, request, version):
     if request.target not in GOVERNED: return
     risk = db.get(GovernedRisk, version.id)
-    activation = db.get(PolicyActivation, f"{request.target}:{risk.risk}") if risk and risk.target_digest == target_digest(db, version) else None
+    activation = None
+    if risk and risk.target_digest == target_digest(db, version):
+        activation = db.get(PolicyActivation, f"{request.target}:{risk.risk}:{version.agent_id}")
+        if activation is None:
+            activation = db.get(PolicyActivation, f"{request.target}:{risk.risk}")
     db.add(PromotionBinding(request_id=request.id, risk=risk.risk if risk else None,
                             policy_version_id=activation.policy_version_id if activation else None))
 
@@ -197,22 +210,32 @@ def _snapshot(db, id, version, group, baseline=False):
             "finished_at": aware(run.finished_at).isoformat() if run.finished_at else None,
             "revision": run.evidence_revision, "snapshot_hash": run.snapshot_hash, "severe": severe,
             "execution_context": {"policy": run.execution_policy, "adapter": run.invocation_adapter_key,
-                                  "configuration": run.invocation_configuration},
+                                  "configuration": run.invocation_configuration,
+                                  **({"binding_context_fingerprint": run.binding_context["fingerprint"]} if run.binding_context else {})},
             "metrics": {m.metric_key: {"id": m.id, "value": str(m.decimal_value if m.decimal_value is not None else m.value),
                 "samples": m.sample_count, "unit": m.unit, "aggregation": m.aggregation, "provenance": m.provenance} for m in metrics}}
 
 
 def _evidence(db, version, policy, selection):
     result = {}
+    context = None
+    if policy.context == "BOUND_V1":
+        from .binding_domain import context_metadata
+        context = context_metadata(db, version, policy.context_revision_id)
+        result["__binding_context"] = context
     for group in policy.evidence:
         id = selection.get(group.id)
         item = _snapshot(db, id, version, group) if id else None
         if item and group.baseline_run_id: item["baseline"] = _snapshot(db, group.baseline_run_id, version, group, True)
+        if item and context:
+            run = db.get(EvaluationRun, id)
+            item["eligible"] = bool(item["eligible"] and context["eligible"] and run.context_revision_id == policy.context_revision_id
+                and run.binding_context and run.binding_context.get("fingerprint") == context["fingerprint"])
         result[group.id] = item
     return result
 
 
-def _selection(evidence): return {key: item["id"] for key, item in evidence.items() if item}
+def _selection(evidence): return {key: item["id"] for key, item in evidence.items() if item and item.get("id")}
 
 
 def _run_ids(policy, selection):
@@ -333,11 +356,18 @@ def authorize_approval(db, actor, request, version, agent, now=None, *, issue=Tr
         a = db.get(PolicyEvaluation, cert.assessment_id)
         p = db.get(PromotionPolicyVersion, a.policy_version_id)
         ids += _run_ids(PolicyDocument.model_validate(p.document), _selection(a.evidence))
+    if document.context == "BOUND_V1" and request.target in {"STAGING", "PRODUCTION"}:
+        from .binding_domain import assertion_for, assertion_run_ids
+        context_assertion = assertion_for(db, version.id, document.context_revision_id)
+        if context_assertion: ids += assertion_run_ids(db, context_assertion)
     _lock_runs(db, ids)
     now = now or utcnow()
     if not _fresh_assessment(db, assessment, version, policy, now): _fail("ASSESSMENT_STALE")
     if certificates or request.target in {"STAGING", "PRODUCTION"}:
         if not any(_effective_certificate(db, cert, version, now) for cert in certificates): _fail("VALID_CERTIFICATE_REQUIRED")
+    if document.context == "BOUND_V1" and request.target in {"STAGING", "PRODUCTION"}:
+        from .binding_domain import assertion_valid
+        if not context_assertion or not assertion_valid(db, context_assertion, version, now): _fail("VALID_CONTEXT_ASSERTION_REQUIRED")
     candidates_by_stage = []
     for stage in document.required_reviews:
         candidates = sorted({r.actor for r in reviews if r.stage == stage and r.outcome == "APPROVED"
@@ -352,7 +382,7 @@ def authorize_approval(db, actor, request, version, agent, now=None, *, issue=Tr
     if request.target == "CERTIFIED" and issue:
         certificate = CertificationRecord(request_id=request.id, version_id=version.id, assessment_id=assessment.id,
             issued_by=actor.name, target_digest=assessment.target_digest, fingerprint=assessment.fingerprint,
-            scope={"context": "OFFLINE_V1", "binding_assertion": None, "release_assertion": None},
+            scope={"context": document.context, "binding_assertion": None, "release_assertion": None},
             expires_at=min(aware(assessment.valid_until), now + timedelta(seconds=document.validity_seconds)))
         db.add(certificate); db.flush()
         db.add(CertificationEvent(certificate_id=certificate.id, kind="ISSUED", actor=actor.name, reason="Policy-authorized independent approval"))

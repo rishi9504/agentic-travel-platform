@@ -4,7 +4,8 @@
     "RunInput": [
       "target_version_id",
       "dataset_version_id",
-      "suite_version_id"
+      "suite_version_id",
+      "context_revision_id"
     ],
     "RunOutput": [
       "id",
@@ -45,6 +46,19 @@
       "id",
       "number",
       "status"
+    ],
+    "BindingSummary": [
+      "id",
+      "dependency",
+      "allowed_operations",
+      "assurance"
+    ],
+    "ValidationSummary": [
+      "id",
+      "revision_id",
+      "outcome",
+      "blockers",
+      "expires_at"
     ]
   },
   "paths": {
@@ -172,6 +186,54 @@
     ],
     "/agents/{id}/certification-limit": [
       "put"
+    ],
+    "/agents/{id}/bindings": [
+      "get",
+      "post"
+    ],
+    "/bindings/{id}/detail": [
+      "get"
+    ],
+    "/bindings/{id}/attestations": [
+      "post"
+    ],
+    "/binding-attestations/{id}/revoke": [
+      "post"
+    ],
+    "/agents/{id}/binding-sets": [
+      "get",
+      "post"
+    ],
+    "/bindings/{id}/retire": [
+      "post"
+    ],
+    "/binding-sets/{id}/retire": [
+      "post"
+    ],
+    "/platform-releases": [
+      "get",
+      "post"
+    ],
+    "/platform-releases/{id}/retire": [
+      "post"
+    ],
+    "/agents/{id}/environments/{environment}/selection": [
+      "get",
+      "put"
+    ],
+    "/versions/{id}/binding-validations": [
+      "get",
+      "post"
+    ],
+    "/versions/{id}/context-assertions": [
+      "get",
+      "post"
+    ],
+    "/context-assertions/{id}/revoke": [
+      "post"
+    ],
+    "/agents/{id}/binding-metrics": [
+      "get"
     ]
   }
 }

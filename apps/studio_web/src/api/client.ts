@@ -1,3 +1,4 @@
+import type { BindingEnvironment, BindingSummary, BindingSetSummary, PlatformSummary, EnvironmentSelection, BindingValidation, ContextAssertion } from "./types";
 import type { Agent, AuditEvent, DatasetVersion, EvaluationCaseResult, EvaluationRun, Manifest, ManifestRecord, PermissionSet, Promotion, RegistryEntry, Review, RoleAssignment, SuiteVersion, Version } from "./types";
 import type { PolicySummary, AssessmentSummary, AssessmentDetail, CertificateSummary } from "./types";
 
@@ -48,7 +49,7 @@ export class StudioApi {
   evaluationRuns = (versionId: string) => this.request<EvaluationRun[]>(`/versions/${versionId}/evaluation-runs`);
   evaluationRun = (id: string) => this.request<EvaluationRun>(`/evaluation-runs/${id}`);
   evaluationCases = (id: string) => this.request<EvaluationCaseResult[]>(`/evaluation-runs/${id}/cases`);
-  submitEvaluation = (body: { target_version_id: string; dataset_version_id: string; suite_version_id: string; baseline_run_id?: string }, idempotencyKey: string) => this.request<EvaluationRun>("/evaluation-runs", { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
+  submitEvaluation = (body: { target_version_id: string; dataset_version_id: string; suite_version_id: string; baseline_run_id?: string; context_revision_id?: string }, idempotencyKey: string) => this.request<EvaluationRun>("/evaluation-runs", { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(body) });
   cancelEvaluation = (id: string) => this.request<EvaluationRun>(`/evaluation-runs/${id}/cancel`, { method: "POST" });
   promotionReadiness = (id: string) => this.request<{can_approve: boolean; blocker: string | null; required_reviews: string[]}>(`/promotions/${id}/readiness`);
   certificateDetail = (id: string) => this.request<{status: string; events: {id: string; kind: string; created_at: string; reason: string}[]}>(`/certificates/${id}/detail`);
@@ -67,4 +68,20 @@ export class StudioApi {
   createException = (body: {assessment_id: string; gate_ids: string[]; reason: string; expires_at: string}) => this.request<{id: string}>("/promotion-exceptions", {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify(body)});
   exceptions = (id: string) => this.request<{id: string; issued_by: string; can_approve: boolean; approved_by: string | null; expires_at: string; gate_ids: string[]}[]>(`/promotions/${id}/exceptions`);
   approveException = (id: string) => this.request(`/promotion-exceptions/${id}/approve`, {method: "POST"});
+
+  bindings = (agent: string, env: BindingEnvironment) => this.request<BindingSummary[]>(`/agents/${agent}/bindings?environment=${env}&limit=100`);
+  bindingSets = (agent: string, env: BindingEnvironment) => this.request<BindingSetSummary[]>(`/agents/${agent}/binding-sets?environment=${env}&limit=100`);
+  platformReleases = () => this.request<PlatformSummary[]>("/platform-releases?limit=100");
+  environmentSelection = (agent: string, env: BindingEnvironment) => this.request<EnvironmentSelection>(`/agents/${agent}/environments/${env}/selection`);
+  selectEnvironment = (agent: string, env: BindingEnvironment, body: Omit<EnvironmentSelection, "id" | "generation"> & {expected_generation: number}) => this.request<EnvironmentSelection>(`/agents/${agent}/environments/${env}/selection`, {method: "PUT", body: JSON.stringify(body)});
+  bindingValidations = (version: string) => this.request<BindingValidation[]>(`/versions/${version}/binding-validations`);
+  validateBindings = (version: string, revision: string) => this.request<BindingValidation>(`/versions/${version}/binding-validations`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify({revision_id: revision})});
+  contextAssertions = (version: string) => this.request<ContextAssertion[]>(`/versions/${version}/context-assertions`);
+  assertContext = (version: string, certificate: string, revision: string, runs: string[]) => this.request<ContextAssertion>(`/versions/${version}/context-assertions`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify({certificate_id: certificate, revision_id: revision, run_ids: runs})});
+  revokeContext = (id: string) => this.request(`/context-assertions/${id}/revoke`, {method: "POST"});
+  publishBinding = (agent: string, env: BindingEnvironment, document: unknown) => this.request(`/agents/${agent}/bindings`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify({environment: env, document})});
+  publishBindingSet = (agent: string, env: BindingEnvironment, name: string, binding_ids: string[], required_capabilities: string[]) => this.request(`/agents/${agent}/binding-sets`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify({environment: env, name, binding_ids, required_capabilities})});
+  publishPlatform = (document: unknown) => this.request("/platform-releases", {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify(document)});
+  attestBinding = (id: string, document: unknown) => this.request(`/bindings/${id}/attestations`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify(document)});
+  retireBindingResource = (kind: "bindings" | "binding-sets" | "platform-releases", id: string) => this.request(`/${kind}/${id}/retire`, {method: "POST"});
 }

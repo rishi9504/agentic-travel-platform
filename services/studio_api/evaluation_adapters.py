@@ -28,6 +28,7 @@ class EvaluationTargetRef:
     snapshot_hash: str
     invocation_adapter_key: str
     invocation_configuration: dict
+    binding_context: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -79,13 +80,29 @@ class FakeAgentVersionInvoker:
             delay -= .01
             if datetime.now(timezone.utc) >= context["absolute_deadline"]:
                 raise AdapterFailure("TIMEOUT", "Transport deadline reached", True)
+        binding_events = []
+        if target.binding_context:
+            if datetime.now(timezone.utc) >= datetime.fromisoformat(target.binding_context["expires_at"]):
+                raise AdapterFailure("POLICY_FAILURE", "Pinned binding context expired")
+            bindings = {b["dependency"]: b for b in target.binding_context["bindings"]}
+            counts = {}
+            for call in case_input.get("binding_calls", []):
+                binding = bindings.get(call.get("dependency"))
+                if not binding or call.get("operation") not in binding["allowed_operations"]:
+                    raise AdapterFailure("POLICY_FAILURE", "Operation outside pinned binding scope")
+                counts[binding["dependency"]] = counts.get(binding["dependency"], 0) + 1
+                if binding.get("write_policy") and counts[binding["dependency"]] > binding["write_policy"]["max_operations"]:
+                    raise AdapterFailure("POLICY_FAILURE", "Pinned write budget exceeded")
+                binding_events.append({"dependency": binding["dependency"], "operation": call["operation"], "simulated": True})
+        elif case_input.get("binding_calls"):
+            raise AdapterFailure("POLICY_FAILURE", "Binding context required")
         failure = case_input.get("simulate_failure")
         if failure:
             raise AdapterFailure(failure.get("category", "TARGET_FAILURE"), "Deterministic target failure",
                                  bool(failure.get("retryable")), failure.get("retry_after_seconds"))
         output = case_input.get("fixture_output", case_input.get("input", case_input))
         return ExecutionResult(
-            output=output, trajectory=case_input.get("trajectory", []),
+            output=output, trajectory=case_input.get("trajectory", []) + binding_events,
             latency_ms=float(case_input.get("latency_ms", 10)),
             model_calls=int(case_input.get("model_calls", 1)), tool_calls=int(case_input.get("tool_calls", 0)),
             input_tokens=int(case_input.get("input_tokens", 10)), output_tokens=int(case_input.get("output_tokens", 5)),

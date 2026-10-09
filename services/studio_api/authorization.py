@@ -12,7 +12,7 @@ class Principal:
     name: str
 
 
-READ = {"agent.read", "evaluation.visible.read", "evaluation.summary.read", "promotion.read", "registry.read", "promotion.policy.read", "certification.read"}
+READ = {"agent.read", "evaluation.visible.read", "evaluation.summary.read", "promotion.read", "registry.read", "promotion.policy.read", "certification.read", "binding.read"}
 ROLE_PERMISSIONS = {
     "AGENT_OWNER": READ | {"agent.create", "agent.update", "agent.delete", "version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read", "promotion.request", "rbac.builders.manage", "rbac.read", "audit.read"},
     "BUILDER": READ | {"version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read"},
@@ -28,8 +28,9 @@ ALL_PERMISSIONS = set().union(*ROLE_PERMISSIONS.values()) | {
     "evaluation.visible.detail.read", "evaluation.hidden.detail.read",
     "evaluation.summary.read", "evaluation.run.cancel", "evaluation.run.recover",
     "promotion.policy.manage", "promotion.assess", "promotion.exception.manage", "certification.revoke",
+    "binding.manage", "binding.attest", "binding.detail.read", "binding.validate", "binding.context.assert", "platform.manage",
 }
-ROLE_PERMISSIONS["EVALUATOR"] |= {"promotion.assess"}
+ROLE_PERMISSIONS["EVALUATOR"] |= {"promotion.assess", "binding.validate"}
 ROLE_PERMISSIONS["SUPER_ADMIN"] = ALL_PERMISSIONS
 
 

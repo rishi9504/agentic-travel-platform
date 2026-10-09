@@ -59,3 +59,23 @@ validated by the provider-neutral Pydantic contract in `manifest.py`; unknown
 schema versions and physical dependency URLs are rejected. API manifest responses
 compose the authoritative agent/version identity and lifecycle with this document,
 so conflicting identity or state copies are never persisted in the manifest.
+
+
+## Environment context (Task 005.1)
+
+Physical dependency references live in privileged immutable `EnvironmentBindingVersion`
+records, outside manifests. Agent/environment-scoped binding sets and independently pinned
+Studio/runtime `PlatformRelease` digests are selected through generation-checked revisions.
+`binding_domain.resolve` checks exact logical dependencies, supported ranges/capabilities,
+governed risk, operation/data scopes and current recorded assurance. Evaluations pin safe
+snapshots through the existing invocation envelope; the local fake adapter simulates allowed
+operations and bounded write counts. It does not resolve secrets or call a remote service.
+
+`CertificationContextAssertion` consumes the existing certificate plus context-bound evidence.
+BOUND_V1 promotion approval rechecks it in the governance/version/run transaction; OFFLINE_V1
+history remains explicitly offline. Binding views omit physical references, while detail
+reads and administration have separate permissions. There is no tenant/project model;
+existing agent scope is the isolation boundary. See the [implementation and lock record](../design/005.1-environment-bindings-platform-compatibility.md#post-implementation-record)
+and [worked binding lesson](../system-design-agent-mapping/10-environment-bindings-compatibility/README.md).
+Release/deployment execution remains Task 005.2; remote authorization and traffic enforcement
+need external adapters.

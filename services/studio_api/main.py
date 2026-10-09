@@ -17,6 +17,7 @@ from .models import Agent, AgentManifestRecord, AgentVersion, AuditEvent, Capabi
 from . import registry
 from .evaluation_api import create_router as create_evaluation_router
 from .promotion_api import create_router as create_promotion_router
+from .binding_api import create_router as create_binding_router
 
 
 class Input(BaseModel):
@@ -353,6 +354,7 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
 
     app.include_router(create_evaluation_router(session, principal))
     app.include_router(create_promotion_router(session, principal))
+    app.include_router(create_binding_router(session, principal))
 
     return app
 

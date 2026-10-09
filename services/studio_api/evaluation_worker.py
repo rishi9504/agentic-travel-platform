@@ -170,7 +170,7 @@ class DatabaseJobDispatcher:
             evaluators = tuple(_evaluator_snapshot(db.get(EvaluatorVersion, link.evaluator_version_id))
                                for link in links if link.evaluator_version_id not in completed)
             target = EvaluationTargetRef(run.target_type, run.target_version_id, run.snapshot_hash,
-                                         run.invocation_adapter_key, run.invocation_configuration)
+                                         run.invocation_adapter_key, run.invocation_configuration, run.binding_context)
             return ClaimedWork(run.id, case.id, source.id, source.input, source.reference, target, evaluators,
                                run.execution_policy, worker_id, token, attempt.id, phase, case.execution_snapshot,
                                run_deadline, grant_deadline)

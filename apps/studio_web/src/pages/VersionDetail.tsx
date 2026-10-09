@@ -4,18 +4,20 @@ import { Link, useParams } from "react-router-dom";
 import { useApi } from "../api/ApiContext";
 import type { Manifest } from "../api/types";
 import { ManifestView } from "../components/ManifestView";
+import { BindingPanel } from "../components/BindingPanel";
 import { EvaluationPanel } from "../components/EvaluationPanel";
 import { CertificationPanel, PromotionAssessment, PromotionDecisionControls } from "../components/PromotionPolicyPanel";
 import { Empty, ErrorNotice, Loading, PermissionAction } from "../components/Status";
 
 const targets = ["DEV_READY", "UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION", "DEPRECATED"];
 export function VersionDetail() {
-  const { versionId = "" } = useParams(), api = useApi(), cache = useQueryClient(), [editing, setEditing] = useState(false), [manifestJson, setManifestJson] = useState(""), [actionError, setActionError] = useState<unknown>();
+  const { versionId = "" } = useParams(), api = useApi(), cache = useQueryClient(), [contextRevision, setContextRevision] = useState(""), [editing, setEditing] = useState(false), [manifestJson, setManifestJson] = useState(""), [actionError, setActionError] = useState<unknown>();
   const [version, manifest, promotions] = useQueries({ queries: [
     { queryKey: ["version", versionId], queryFn: () => api.version(versionId) },
     { queryKey: ["manifest", versionId], queryFn: () => api.manifest(versionId), enabled: false, retry: false },
     { queryKey: ["promotions", versionId], queryFn: () => api.promotions(versionId) },
   ] });
+  useEffect(() => setContextRevision(""), [versionId]);
   const agentId = version.data?.agent_id || "";
   const permissions = useQueries({ queries: [{ queryKey: ["permissions", agentId], queryFn: () => api.permissions(agentId), enabled: !!agentId }] })[0];
   useEffect(() => { if (version.data?.content_format === "AGENT_MANIFEST" && !manifest.data && !manifest.isFetching) manifest.refetch(); }, [version.data?.content_format]);
@@ -30,7 +32,8 @@ export function VersionDetail() {
   return <div className="stack"><div className="page-actions"><Link to={`/agents/${item.agent_id}`}>← Back to agent</Link><div className="actions">{item.content_format === "AGENT_MANIFEST" && !item.frozen && perms.includes("version.update") && <button className="ghost" onClick={() => setEditing(!editing)}>Advanced JSON editor</button>}</div></div>
     {!!actionError && <ErrorNotice error={actionError}/>}<ManifestView version={item} manifest={manifest.data?.manifest}/>
     {editing && <section className="card"><h3>Advanced manifest JSON</h3><p className="muted">The backend validates the complete document before saving.</p><textarea className="code-editor" value={manifestJson} onChange={(e) => setManifestJson(e.target.value)} rows={24}/><div className="actions"><button className="ghost" onClick={() => setEditing(false)}>Cancel</button><button onClick={() => update.mutate()}>Validate and save</button></div></section>}
-    <EvaluationPanel version={item} permissions={perms}/>
+    <BindingPanel version={item} permissions={perms} onContext={setContextRevision}/>
+    <EvaluationPanel version={item} permissions={perms} contextRevision={contextRevision} onContext={setContextRevision}/>
     <CertificationPanel version={item} permissions={perms}/>
     <section className="card"><div className="section-head"><h3>Promotion workflow</h3><PermissionAction permissions={perms} requires="promotion.request"><div className="row"><select id="promotion-target" defaultValue={targets[0]}>{targets.map((x) => <option key={x}>{x}</option>)}</select><button onClick={() => promote.mutate((document.getElementById("promotion-target") as HTMLSelectElement).value)}>Request promotion</button></div></PermissionAction></div>
       {!promotions.data?.length ? <Empty>No promotion requests yet.</Empty> : <div className="promotion-list">{promotions.data.map((p) => <article key={p.id}><div className="row spread"><div><strong>{p.source} → {p.target}</strong><span>{p.status} · requested by {p.requested_by}</span></div></div>{p.reviews?.map((r) => <p key={r.id} className="review"><strong>{r.stage}: {r.outcome}</strong> by {r.actor} — {r.reason}</p>)}{p.decision && <p className="review terminal"><strong>Final: {p.decision.outcome}</strong> by {p.decision.actor} — {p.decision.reason}</p>}

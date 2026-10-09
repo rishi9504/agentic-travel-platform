@@ -1,7 +1,6 @@
 # Decision 10 — Keep Logical Contracts Stable, Bind Them Per Environment
 
-**Status:** logical manifest references implemented; physical binding and platform
-compatibility models are planned in [005.1](../../design/005.1-environment-bindings-platform-compatibility.md).
+**Status:** environment binding and platform compatibility control-plane implemented in [005.1](../../design/005.1-environment-bindings-platform-compatibility.md).
 
 ## Why the same agent can behave differently
 
@@ -55,8 +54,58 @@ New review/certification context is needed under the configured rule.
 Read [manifest.py](../../../services/studio_api/manifest.py) and
 [registry.py](../../../services/studio_api/registry.py). Locate logical dependency handling
 and the current environment filter. Do not assume these already resolve physical bindings.
-After 005.1, link resolver/compatibility symbols and tests for changed binding scope and
-old/new schema combinations here.
+The implemented resolver is `binding_domain.resolve`; `select_environment` appends a revision
+and checks the expected generation. `evaluation_domain.submit_run` freezes that revision into
+the existing worker envelope; `FakeAgentVersionInvoker` simulates only permitted operations.
+`issue_assertion` requires new context runs and a currently valid 005 certificate.
+`promotion_domain.authorize_approval` rechecks both claims under governance and sorted run locks.
+
+The mutable current pointer and immutable revisions serve different purposes: the pointer
+answers which context is intended now; a revision explains what an older run tested.
+A cache of latest bindings cannot substitute for either. Published content has no update API;
+retirement/revocation preserves the historical document. The existing agent is the isolation
+boundary because the repository does not yet model tenants/projects.
+
+The selected pattern is immutable dependency injection plus optimistic concurrency at the
+selection boundary. The global governance lock serializes the check and commit with approvals.
+It is intentionally simpler than distributed invalidation, but adds contention across agents.
+Sharding becomes appropriate when measured lock waits exceed decision-latency budgets; it
+requires a total lock order and the same adversarial tests. Supported schema/contract ranges
+are checked for both independently selected platform digests. Feature enablement must be
+supported by both consumers.
+
+Worked failure: a reviewer assesses STAGING using generation 1. An administrator changes
+create to create+update and commits generation 2. A waiting approval acquires governance next,
+recomputes the fingerprint and rejects ASSESSMENT_STALE. The original PASS remains an account
+of generation 1. The old run may finish against its pinned simulated operations; it cannot
+be promoted as evidence for generation 2.
+
+Exercise: remove DATA_AUTHORIZATION from an EXACT production read-only retrieval binding.
+**Expected:** REQUIRED_ATTESTATION_MISSING_OR_EXPIRED, even though the dependency is reachable
+and only search is allowed. Restoring access is an administrative assurance decision, not an
+index-copy requirement. DATA records include index/pipeline versions and freshness; those
+fields affect the digest and assertion expiry.
+
+Locate `test_evaluation_pins_context_and_fake_enforces_operations`,
+`test_concurrent_environment_selection_has_one_winner`,
+`test_concurrent_context_change_blocks_waiting_approval`,
+`test_read_only_production_sharing_requires_data_authorization` and
+`test_upgrade_preserves_populated_offline_evidence_and_certificate` in
+[test_bindings.py](../../../services/studio_api/tests/test_bindings.py).
+The first two PostgreSQL approval race variants force a selection or attestation revocation
+before a waiting decision can commit. The migration regression retains prior run and
+certificate fingerprints, including NULL context.
+
+OFFLINE_V1 fixtures remain usable without fabricating historical binding evidence. BOUND_V1
+policies identify an exact revision, and agent-specific activation prevents another agent
+from replacing it. A separate `CertificationContextAssertion` consumes the original claim
+rather than rewriting it. Current assertion status is recomputed; revocation persists, while
+computed invalidation has no separate permanent observation. Local records and fake adapters
+prove these control-plane invariants only. They do not provision a service identity, retrieve
+credentials, enforce remote document permissions, deploy code or stop traffic.
+
+See the [implementation and validation record](../../design/005.1-environment-bindings-platform-compatibility.md#post-implementation-record)
+for results, API/Studio flows, migration recovery and explicitly deferred adapters.
 
 ## Evolution and interview question
 

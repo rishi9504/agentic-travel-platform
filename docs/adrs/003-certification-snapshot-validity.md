@@ -1,7 +1,7 @@
 # Immutable certification assertion with current validity
 
 Date: 2026-09-27
-Status: Implemented OFFLINE_V1 in 005; binding-context assertion remains 005.1 work.
+Status: Implemented OFFLINE_V1 in 005; separate binding-context assertions implemented in 005.1.
 
 ## Context
 Permanent CERTIFIED status cannot express which dependencies were tested, expiry or changed permissions.
@@ -38,3 +38,15 @@ tests passed. No certificate renewal, deployment or traffic enforcement is claim
 Source/test links and recovery:
 [implementation record](../design/005-promotion-policy-hidden-certification.md#post-implementation-record),
 [worked lesson](../system-design-agent-mapping/09-policy-certification-decisions/README.md).
+
+
+## Binding context extension in 005.1
+
+`binding_domain.issue_assertion` consumes the original certificate and exact completed
+context evidence, creating a separate `CertificationContextAssertion`. It never adds context
+to old NULL-context runs. `assertion_valid` rechecks evidence, current selected revision,
+attestation and issuer authority/independence, and expiry. BOUND_V1 final approval requires
+this claim for STAGING/PRODUCTION. Revocation persists; computed context INVALIDATED status
+has no permanent observation, so it differs from the original certificate's durable
+invalidation history. See [ADR 005](005-immutable-environment-context.md) for the rationale,
+race tests and external enforcement boundary.

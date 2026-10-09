@@ -168,7 +168,7 @@ def _validated_policy(policy):
 
 
 def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_id, idempotency_key,
-               execution_policy=None, baseline_run_id=None, invocation_adapter_key="fake.agent_version.v1", invocation_configuration=None):
+               execution_policy=None, baseline_run_id=None, invocation_adapter_key="fake.agent_version.v1", invocation_configuration=None, context_revision_id=None):
     from . import promotion_domain as promotion
     from .promotion_models import CertificationAttempt
     promotion.lock_governance(db)
@@ -196,6 +196,14 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
                 "dataset_version": {"id": dataset_version.id, "content_hash": dataset_version.content_hash},
                 "suite_version": {"id": suite_version.id, "content_hash": suite_version.content_hash},
                 "execution_policy": policy, "invocation": {"adapter_key": invocation_adapter_key, "configuration": invocation_configuration}}
+    binding_context = None
+    if context_revision_id:
+        from . import binding_domain
+        context = binding_domain.resolve(db, target, context_revision_id, require_current=False)
+        if not context["eligible"]: raise DomainError("BINDING_CONTEXT_INELIGIBLE")
+        binding_context = {**context["snapshot"], "fingerprint": context["fingerprint"], "expires_at": context["expires_at"].isoformat()}
+        snapshot["binding_context_fingerprint"] = context["fingerprint"]
+        snapshot["context_revision_id"] = context_revision_id
     request_fingerprint = canonical_hash({**snapshot, "baseline_run_id": baseline_run_id})
     existing = db.scalar(select(EvaluationRun).where(EvaluationRun.submitted_by == actor.name, EvaluationRun.idempotency_key == idempotency_key))
     if existing:
@@ -210,6 +218,7 @@ def submit_run(db, actor, target_version_id, dataset_version_id, suite_version_i
         dataset_version_id=dataset_version.id, suite_version_id=suite_version.id, baseline_run_id=baseline_run_id,
         execution_policy=policy, max_concurrency=policy["max_concurrency"],
         invocation_adapter_key=invocation_adapter_key, invocation_configuration=invocation_configuration,
+        context_revision_id=context_revision_id, binding_context=binding_context,
         snapshot_hash=canonical_hash(snapshot), target_digest=promotion.target_digest(db, target),
         submitted_by=actor.name, idempotency_key=idempotency_key,
         request_fingerprint=request_fingerprint, classification=classification, total_cases=dataset_version.case_count,

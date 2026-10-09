@@ -61,6 +61,7 @@ class SuiteVersionInput(Input):
 
 
 class RunInput(Input):
+    context_revision_id: str | None = None
     target_version_id: str
     dataset_version_id: str
     suite_version_id: str

@@ -27,6 +27,8 @@ def test_migration_round_trip_and_model_consistency(factory):
             "certification_records", "certification_events", "promotion_exceptions",
             "certification_attempts", "certification_limits",
             "policy_evaluation_events",
+            "environment_binding_versions", "binding_attestations", "binding_set_versions", "platform_releases",
+            "environment_selection_revisions", "environment_selections", "binding_validations", "certification_context_assertions",
         }
         command.check(config)
 

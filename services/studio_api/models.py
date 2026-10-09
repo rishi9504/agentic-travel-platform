@@ -245,6 +245,8 @@ class EvaluationRun(Record, Base):
     max_concurrency: Mapped[int] = mapped_column(Integer, default=4)
     invocation_adapter_key: Mapped[str] = mapped_column(String(100))
     invocation_configuration: Mapped[dict] = mapped_column(JSON)
+    context_revision_id: Mapped[str | None] = mapped_column(ForeignKey("environment_selection_revisions.id"), nullable=True)
+    binding_context: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     snapshot_hash: Mapped[str] = mapped_column(String(64))
     target_digest: Mapped[str] = mapped_column(String(64), default="")
     evidence_revision: Mapped[int] = mapped_column(Integer, default=0)
@@ -395,3 +397,5 @@ class EvaluationExecutionGrant(Record, Base):
 
 # Register promotion metadata after the shared base models.
 from . import promotion_models  # noqa: E402,F401
+
+from . import binding_models  # noqa: E402,F401

@@ -54,10 +54,12 @@ class PolicyDocument(Strict):
     required_reviews: list[Literal["EVALUATION", "SECURITY", "PLATFORM", "COMPLIANCE"]] = Field(default_factory=lambda: ["EVALUATION"], min_length=1, max_length=4)
     validity_seconds: int = Field(default=86400, ge=1, le=31536000)
     allow_exceptions: bool = False
-    context: Literal["OFFLINE_V1"] = "OFFLINE_V1"
+    context: Literal["OFFLINE_V1", "BOUND_V1"] = "OFFLINE_V1"
+    context_revision_id: str | None = None
 
     @model_validator(mode="after")
     def consistent(self):
+        if (self.context == "BOUND_V1") != bool(self.context_revision_id): raise ValueError("Bound policies require an exact context revision; offline policies cannot claim one")
         if self.environment != {"UAT_READY": "UAT", "CERTIFIED": "CERTIFICATION", "STAGING": "STAGING", "PRODUCTION": "PROD"}[self.target]:
             raise ValueError("Transition and environment disagree")
         if len({g.id for g in self.evidence}) != len(self.evidence): raise ValueError("Duplicate evidence group")
@@ -70,6 +72,9 @@ def evaluate(policy: PolicyDocument, evidence: dict, now: datetime):
     gates = []
     def add(id, status, reason, hard=True, **details):
         gates.append({"id": id, "status": status, "reason": reason, "hard": hard, **details})
+    if policy.context == "BOUND_V1":
+        context = evidence.get("__binding_context", {})
+        add("context:binding", "PASS" if context.get("eligible") else "INCOMPLETE", "CONTEXT_ELIGIBLE" if context.get("eligible") else "BINDING_CONTEXT_INELIGIBLE")
     for group in policy.evidence:
         item = evidence.get(group.id)
         valid = bool(item and item.get("eligible") and item.get("dataset_version_id") == group.dataset_version_id
