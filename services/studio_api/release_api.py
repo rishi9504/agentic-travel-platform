@@ -35,7 +35,7 @@ def summary(db, row):
     except DomainError as exc: blocker = exc.message
     return {"id": row.id, "agent_id": row.agent_id, "version_id": row.version_id, "environment": row.environment,
         "desired": "READY", "observed_state": work.state, "observed": work.observed,
-        "revision_id": row.revision_id, "assurance": "LOCAL_SIMULATED", "customer_allocation": 0,
+        "revision_id": row.revision_id, "approval_id": row.approval_id, "assertion_id": row.assertion_id, "assurance": "LOCAL_SIMULATED", "customer_allocation": 0,
         "deadline_at": promotion.aware(row.deadline_at), "eligible": blocker is None, "blocker": blocker, "allocation_scope": "INITIAL_INTENT_ONLY"}
 
 

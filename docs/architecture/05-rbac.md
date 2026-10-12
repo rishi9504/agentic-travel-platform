@@ -224,3 +224,21 @@ are not imported and now fail configuration validation. Update local token maps
 to names only before restarting. The migration performs a data backfill and must
 run online; stop old API writers while applying it. Downgrade removes the new RBAC
 and review tables, so back up their data before intentionally rolling back.
+
+
+## Release authority (Task 005.2)
+
+Agent-readable roles receive scoped `release.read` for safe status and history.
+Only SUPER_ADMIN currently receives `release.manage`, `release.cancel` and existing
+`rollback.invoke`; ownership alone cannot request deployment or activate a rollout.
+Governed UAT/STAGING/PROD additionally require requester/activation authorizers and
+original approvers to remain independent of current and request-time owners. Current
+role revocation invalidates authority at selection, not just at creation. Strict API
+bodies never accept a deployment adapter, URL or callback. Runtime-only users can read
+eligible ACTIVE PROD descriptors but cannot inspect legacy or revoked history.
+
+`test_governed_release_rechecks_current_owner_independence` and
+`test_release_rbac_and_body_cannot_inject_controller_or_exposure` in
+[test_releases.py](../../services/studio_api/tests/test_releases.py) enforce these
+boundaries. PAUSE requires release management but needs no eligible fallback;
+rollback permission never overrides current hard gates.

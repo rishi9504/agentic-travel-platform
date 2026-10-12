@@ -19,19 +19,19 @@ trade-offs and known limitations.
 | 004.3 | DONE | Physical-call admission, evaluator contracts, runnable scheduling, incremental completion and repair verified locally on SQLite and PostgreSQL |
 | 005 | DONE — offline promotion policy and certification verified | [Promotion policies and hidden certification](005-promotion-policies-hidden-certification.md) |
 | 005.1 | DONE - binding context and compatibility locally verified | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
-| 005.2 | IN PROGRESS - release reconciliation foundation | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
+| 005.2 | DONE - local release/rollout/rollback verified | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
 | 006 | PLANNED | Super Agent runtime |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 
 ## Next task
 
-Task 005 and Task 005.1 are complete for offline certification and environment context.
-Start [Task 005.2](005.2-environment-release-rollout-rollback.md) for environment release,
-rollout and rollback; read its companion design and chapter 11 before implementation.
-See the [005.1 validation record](../docs/design/005.1-environment-bindings-platform-compatibility.md#final-local-validation).
+Task 005, 005.1 and 005.2 are complete for offline certification, binding context and
+local environment release/rollout/rollback. Next is [Task 006](006-super-agent-runtime.md).
+Consume current eligible primary/candidate and exact context; honor PAUSE and recheck
+live authority at invocation. Read the [release implementation and runtime contract](../docs/design/005.2-environment-release-rollout-rollback.md#post-implementation-record)
+and [final validation](../docs/design/005.2-environment-release-rollout-rollback.md#final-local-validation).
 Real remote authorization/deployment and runtime traffic enforcement remain absent.
-005.2 is an independently verified checkpoint before Task 006. READY means a prompt
-is authored, not implemented. Do not skip the release checkpoint.
+READY means authored instructions, not implementation of subsequent tasks.
 
 ## Important
 

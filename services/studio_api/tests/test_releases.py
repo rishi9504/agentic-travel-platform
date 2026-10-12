@@ -330,7 +330,8 @@ def test_governed_activation_waiting_behind_revocation_cannot_expose(factory,cli
     changed,attempted=Event(),Event()
     def invalidate():
         with factory.begin() as db:
-            promotion.lock_governance(db)
+            if mutation=='evidence': promotion._lock_runs(db,[ids['context_run']])
+            else: promotion.lock_governance(db)
             if mutation=='policy':promotion.revoke_policy(db,Principal('reviewer'),ids['policy'])
             elif mutation=='certificate':promotion.revoke_certificate(db,Principal('reviewer'),ids['certificate'],'Critical fixture revocation')
             elif mutation=='evidence':db.get(EvaluationRun,ids['context_run']).evidence_revision+=1
@@ -488,3 +489,21 @@ def test_promotion_decision_serializes_with_waiting_activation(factory,client,in
     with ThreadPoolExecutor(max_workers=2) as pool:
         a,b=pool.submit(promote),pool.submit(activate);a.result(timeout=30);b.result(timeout=30)
     assert {r['version_id'] for r in client.get('/registry/capabilities?environment=DEV').json()}=={intent['version_id']}
+
+
+def test_governed_release_rechecks_current_owner_independence(client,factory,bound_version):
+    from services.studio_api.models import Agent
+    from services.studio_api import rollout_domain as rollout
+    from services.studio_api.release_models import EnvironmentRelease
+    ids=governed_ready(client,factory,bound_version)
+    with factory.begin() as db:
+        rollout.command(db,Principal('reviewer'),bound_version['agent_id'],'STAGING','INTERNAL',0,ids['release'])
+        promotion.lock_governance(db);db.get(Agent,bound_version['agent_id']).owner='reviewer'
+    response=post(client,f"/agents/{bound_version['agent_id']}/environments/STAGING/rollout",
+        {'action':'FULL','expected_generation':1,'release_id':ids['release']})
+    assert response.status_code==403
+    with factory() as db:
+        row=db.get(EnvironmentRelease,ids['release'])
+        body={'environment':'STAGING','revision_id':row.revision_id,'approval_id':row.approval_id,'assertion_id':row.assertion_id}
+    assert post(client,f"/versions/{bound_version['id']}/releases",body).status_code==403
+    assert client.get('/registry/capabilities?environment=STAGING').json()==[]

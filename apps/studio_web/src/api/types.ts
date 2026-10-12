@@ -36,6 +36,6 @@ export interface EnvironmentSelection { id: string; generation: number; binding_
 export interface BindingValidation { id: string; revision_id: string; outcome: string; blockers: string[]; expires_at: string }
 export interface ContextAssertion { id: string; revision_id: string; status: string; expires_at: string }
 
-export interface EnvironmentRelease {id: string; agent_id: string; version_id: string; environment: BindingEnvironment; revision_id: string; desired: string; observed_state: string; observed: Record<string, unknown>; assurance: string; customer_allocation: number; deadline_at: string; eligible: boolean; blocker: string | null}
+export interface EnvironmentRelease {id: string; agent_id: string; version_id: string; environment: BindingEnvironment; revision_id: string; approval_id: string; assertion_id: string | null; desired: string; observed_state: string; observed: {phase?: string; outcome?: string; assurance?: string}; assurance: string; customer_allocation: number; deadline_at: string; eligible: boolean; blocker: string | null}
 export interface ReleaseDetail extends EnvironmentRelease {events: {id: string; kind: string; created_at: string; details: Record<string, unknown>}[]}
 export interface RolloutRevision {id: string; generation: number; environment: BindingEnvironment; primary_id: string | null; candidate_id: string | null; allocation: number; action: string; authorized_by: string; eligible_primary?: boolean}

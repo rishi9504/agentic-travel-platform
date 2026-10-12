@@ -22,7 +22,7 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 
 | 005 | [Prompt](../../codex/005-promotion-policies-hidden-certification.md) | [Design](005-promotion-policy-hidden-certification.md) | Done; offline scope, actual results and limits in design record |
 | 005.1 | [Prompt](../../codex/005.1-environment-bindings-platform-compatibility.md) | [Design](005.1-environment-bindings-platform-compatibility.md) | Done; binding control-plane and compatibility locally verified |
-| 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | In progress; durable release foundation |
+| 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | Done; local release, rollout and rollback verified |
 
 ## Required sections for future design notes
 

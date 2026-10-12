@@ -327,7 +327,7 @@ The current task sequence is:
 004.3  Evaluation closure verification          DONE
 005    Promotion policies + hidden certification DONE (offline)
 005.1  Environment bindings + compatibility      DONE (control-plane)
-005.2  Environment release + rollout/rollback    NEXT
+005.2  Environment release + rollout/rollback    DONE (local)
 006    Super Agent runtime                       planned
 007    First travel vertical / Maps MCP          planned
 ```
@@ -335,7 +335,7 @@ The current task sequence is:
 Task 005 is complete for offline policy-driven promotion and hidden certification.
 Task 004 workers still cannot certify, promote, deploy or publish an AgentVersion.
 Task 005.1 is complete for environment bindings and platform compatibility. Task 005.2
-is next for environment release, rollout and rollback. See `codex/README.md` for the canonical task index and
+is complete for local environment release, rollout and rollback. Task 006 is next. See `codex/README.md` for the canonical task index and
 `docs/architecture/07-roadmap.md` for scope.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
 

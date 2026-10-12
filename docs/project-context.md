@@ -91,3 +91,34 @@ See the [implementation record](design/005.1-environment-bindings-platform-compa
 [chapter 10](system-design-agent-mapping/10-environment-bindings-compatibility/README.md) and
 [ADR 005](adrs/005-immutable-environment-context.md) for rationale and failure exercises.
 Task 005.2 is next; no 005.2 or 006 implementation is claimed.
+
+
+## Task 005.2 closure - 2026-10-12
+
+Implemented immutable exact environment release intent, durable DEPLOY/SMOKE work with
+stable operation identity, leases/fences, deadline, retry and cancellation; fake adapters
+produce explicitly LOCAL_SIMULATED readiness at zero initial exposure. Separate audited
+rollout revisions implement INTERNAL/CANARY/FULL/ROLLBACK/PAUSE. Full activation swaps
+complete capability bundles atomically; rollback reuses unique descriptors with new
+activation history and current eligibility. Different environment versions survive
+lifecycle progress. Current approval, role/owner independence, bound policy, evidence,
+certificate and compatibility are rechecked at every exposure path and exact retry.
+
+Migration preserves legacy registry history as LEGACY_UNVERIFIED; active serving search
+excludes it without manufactured evidence. Studio shows environment matrix, blockers,
+safe certificate/smoke context and permitted actions. Release metrics and the repeatable
+local demo cover failed smoke, full activation, rollback, revocation and pause. Chapter
+11, ADR 004 and architecture records explain actual symbols/tests, crash scenarios,
+recovery and total lock order rather than presenting the planned cloud design as done.
+
+Full SQLite: 203 passed / 30 skips. Full PostgreSQL: 233 passed. Final release/migration
+SQLite: 28 passed / 9 skips plus 2 final authority checks; final PostgreSQL checks passed
+3 + 2 + 6 cases, including all five additions after full-suite collection. Frontend:
+24 passed and production build passed. Migrations/drift, populated legacy upgrade,
+Compose and diff checks passed. No blocked verification. Exact runs:
+[005.2 final validation](design/005.2-environment-release-rollout-rollback.md#final-local-validation).
+
+The local registry/projection fails closed on expiry/revocation; it never proves that
+remote traffic stopped. Task 006 must consume the current eligible primary/candidate,
+exact context and live permissions, and honor PAUSE. Cloud controller signing/trust,
+remote IAM, runtime invocation, Jev and online evaluation remain deferred. Next is 006.

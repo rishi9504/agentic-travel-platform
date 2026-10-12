@@ -145,3 +145,12 @@ context. A cache of ACTIVE descriptors cannot replace this check. The completed 
 is LOCAL_SIMULATED and ends paused. Recovery commands, migration compatibility,
 validation outcomes and remaining cloud boundaries are in the
 [implementation record](../../design/005.2-environment-release-rollout-rollback.md#post-implementation-record).
+
+
+## Observed validation
+
+Full backend PostgreSQL: 233 passed; SQLite: 203 passed / 30 PostgreSQL-only skips.
+Final additions/refinements passed focused runs on both engines; migrations/drift and
+legacy upgrade passed. All 24 frontend tests and production build, Compose and diff
+checks passed. These results verify local SQL/fake-adapter behavior, not real cloud
+traffic. See [exact run counts and scope](../../design/005.2-environment-release-rollout-rollback.md#final-local-validation).
