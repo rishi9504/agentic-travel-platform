@@ -139,6 +139,8 @@ class CapabilityRegistryEntry(Record, Base):
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     superseded_by_id: Mapped[str | None] = mapped_column(ForeignKey("capability_registry_entries.id"), nullable=True)
+    release_id: Mapped[str | None] = mapped_column(ForeignKey("environment_releases.id"), nullable=True)
+    verification: Mapped[str] = mapped_column(String(30), default="LEGACY_UNVERIFIED", server_default="LEGACY_UNVERIFIED")
 
 
 class EvaluationDataset(Record, Base):

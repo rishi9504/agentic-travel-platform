@@ -101,9 +101,19 @@ def test_concurrent_registry_publication_keeps_one_active(factory, client, versi
         assert decide(client, submit(client, item).json()).status_code == 200
     barrier = Barrier(2)
 
+    from .release_fixtures import prepare_release
+    from services.studio_api.release_worker import ReleaseWorker
+    from services.studio_api import rollout_domain
+    from services.studio_api.release_models import EnvironmentRelease
+    release_ids = {item["id"]: prepare_release(factory, item["id"], "DEV") for item in versions}
+    ReleaseWorker(factory).drain()
+
     def publish(item):
         barrier.wait(timeout=10)
         with factory.begin() as db:
+            row = db.get(EnvironmentRelease, release_ids[item["id"]])
+            rollout_domain.command(db, domain.Principal("reviewer"), row.agent_id, "DEV", "INTERNAL", 0, row.id)
+            rollout_domain.command(db, domain.Principal("reviewer"), row.agent_id, "DEV", "FULL", 1, row.id)
             return registry.publish(db, item["id"], "DEV", domain.Principal("reviewer"))[0].id
 
     with ThreadPoolExecutor(max_workers=2) as pool:

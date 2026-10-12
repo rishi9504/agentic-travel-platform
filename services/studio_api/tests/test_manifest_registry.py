@@ -38,11 +38,19 @@ def create_manifest_version(client, agent_id, document=None, token="owner"):
 
 
 def publish(client, version_id, environment, token="admin"):
+    if token == "admin":
+        from .release_fixtures import activate
+        from services.studio_api.errors import DomainError
+        try: activate(client.factory, version_id, environment)
+        except (DomainError, AttributeError): pass
     return client.post(f"/versions/{version_id}/registry/{environment}", headers=headers(token))
 
 
 def promote(client, version, targets):
     for target in targets:
+        if target in {"UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION"}:
+            from .release_fixtures import bound_policy
+            bound_policy(client.factory, version['id'], target)
         assert decide(client, submit(client, version, target).json()).status_code == 200
 
 
@@ -109,8 +117,9 @@ def test_exact_environment_eligibility_and_idempotency(client, version):
     for environment in ["UAT", "STAGING", "PROD"]:
         assert publish(client, created["id"], environment).status_code == 409
     promote(client, created, ["UAT_READY"])
-    assert publish(client, created["id"], "UAT").status_code == 201
+    assert publish(client, created["id"], "UAT").status_code == 409
     promote(client, created, ["CERTIFIED"])
+    assert publish(client, created["id"], "UAT").status_code == 201
     for environment in ["DEV", "UAT", "STAGING", "PROD"]:
         # Existing exact publications remain idempotent; new mismatched ones are refused.
         response = publish(client, created["id"], environment)
@@ -123,7 +132,7 @@ def test_exact_environment_eligibility_and_idempotency(client, version):
     promote(client, created, ["DEPRECATED"])
     # Repeating an exact historical publication remains idempotent after lifecycle advancement.
     repeated_prod = publish(client, created["id"], "PROD")
-    assert repeated_prod.status_code == 201 and all(item["status"] == "DEPRECATED" for item in repeated_prod.json())
+    assert repeated_prod.status_code == 409
     assert client.get("/registry/capabilities", headers=headers("admin"), params={"environment": "PROD"}).json() == []
 
 
@@ -177,8 +186,7 @@ def test_registry_search_is_typed_structured_and_environment_scoped(client, fact
 
 def test_registry_rbac_runtime_visibility_and_terminal_status(client, version):
     created = create_manifest_version(client, version["agent_id"]).json()
-    for target in ["DEV_READY", "UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION"]:
-        assert decide(client, submit(client, created, target).json()).status_code == 200
+    promote(client, created, ["DEV_READY", "UAT_READY", "CERTIFIED", "STAGING", "PRODUCTION"])
     for token in ["owner", "builder"]:
         if token == "builder":
             grant(client, version["agent_id"], "developer", "BUILDER")

@@ -77,5 +77,22 @@ history remains explicitly offline. Binding views omit physical references, whil
 reads and administration have separate permissions. There is no tenant/project model;
 existing agent scope is the isolation boundary. See the [implementation and lock record](../design/005.1-environment-bindings-platform-compatibility.md#post-implementation-record)
 and [worked binding lesson](../system-design-agent-mapping/10-environment-bindings-compatibility/README.md).
-Release/deployment execution remains Task 005.2; remote authorization and traffic enforcement
-need external adapters.
+Local release reconciliation and rollout are implemented in Task 005.2; remote
+authorization and traffic enforcement need external adapters.
+
+
+## Environment releases and exposure (Task 005.2)
+
+Studio preserves immutable environment release intent and separate observed work,
+context-pinned simulated smoke, generation-checked rollout revisions and descriptor
+activation history. The environment matrix and ReleasePanel show safe blockers,
+primary/candidate allocation, cancellation and authorized pause/rollback. READY means
+LOCAL_SIMULATED readiness. Release callbacks cannot activate traffic; INTERNAL/CANARY/
+FULL are explicit actions. Reconciliation persists leases/fences before adapter work
+and rechecks authority before accepting observations.
+
+Current selection requires exact current policy, evidence, bindings, certificate and
+roles. Legacy descriptors retain history but migrate LEGACY_UNVERIFIED and are excluded
+from serving search. Rollback reuses descriptor IDs and revalidates the old release;
+PAUSE records no-route when no fallback is eligible. The [release implementation record](../design/005.2-environment-release-rollout-rollback.md#post-implementation-record)
+explains migration, total lock order, recovery and the Task 006 consumption contract.

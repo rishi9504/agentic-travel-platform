@@ -338,3 +338,28 @@ Task 005.1 is complete for environment bindings and platform compatibility. Task
 is next for environment release, rollout and rollback. See `codex/README.md` for the canonical task index and
 `docs/architecture/07-roadmap.md` for scope.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
+
+
+### Local release reconciliation and rollout (Task 005.2)
+
+Release intent, observed readiness and exposure are separate. Studio's ReleasePanel
+shows four environments, safe blockers, initial zero allocation, candidate/primary,
+rollout history and permission-gated actions. Legacy registry rows remain historical
+but LEGACY_UNVERIFIED and cannot serve through active search. The old publication
+endpoint requires current eligible full activation, including exact retries.
+
+With the API database configured and migrations at head:
+
+```powershell
+python -m services.studio_api.release_worker
+python -m services.studio_api.release_worker --once
+python -m services.studio_api.seed_release --admin-subject reviewer
+```
+
+The worker drains due local fake DEPLOY/SMOKE steps. Schedule another poll after
+persisted retry delay; restart resumes leases, and stale results are fenced. The
+explicit demo creates real local evaluation/approval/context fixtures, then v1 full,
+v2 failed smoke at zero, successful simulated canary/full, rollback, revocation and
+PAUSE. Completed demo repeats preserve IDs/history. It performs no cloud deployment
+or customer traffic. If interrupted after deliberate revocation, inspect and PAUSE
+manually. See the [release implementation, recovery and runtime consumption contract](docs/design/005.2-environment-release-rollout-rollback.md#post-implementation-record).

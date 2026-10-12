@@ -1,3 +1,4 @@
+import type { EnvironmentRelease, ReleaseDetail, RolloutRevision } from "./types";
 import type { BindingEnvironment, BindingSummary, BindingSetSummary, PlatformSummary, EnvironmentSelection, BindingValidation, ContextAssertion } from "./types";
 import type { Agent, AuditEvent, DatasetVersion, EvaluationCaseResult, EvaluationRun, Manifest, ManifestRecord, PermissionSet, Promotion, RegistryEntry, Review, RoleAssignment, SuiteVersion, Version } from "./types";
 import type { PolicySummary, AssessmentSummary, AssessmentDetail, CertificateSummary } from "./types";
@@ -84,4 +85,12 @@ export class StudioApi {
   publishPlatform = (document: unknown) => this.request("/platform-releases", {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify(document)});
   attestBinding = (id: string, document: unknown) => this.request(`/bindings/${id}/attestations`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify(document)});
   retireBindingResource = (kind: "bindings" | "binding-sets" | "platform-releases", id: string) => this.request(`/${kind}/${id}/retire`, {method: "POST"});
+
+  releases = (agent: string) => this.request<EnvironmentRelease[]>(`/agents/${agent}/releases?limit=100`);
+  releaseDetail = (id: string) => this.request<ReleaseDetail>(`/releases/${id}`);
+  requestRelease = (version: string, body: {environment: BindingEnvironment; revision_id: string; approval_id: string; assertion_id?: string}) => this.request<EnvironmentRelease>(`/versions/${version}/releases`, {method: "POST", headers: {"Idempotency-Key": crypto.randomUUID()}, body: JSON.stringify(body)});
+  cancelRelease = (id: string) => this.request<EnvironmentRelease>(`/releases/${id}/cancel`, {method: "POST"});
+  rollout = (agent: string, env: BindingEnvironment) => this.request<RolloutRevision>(`/agents/${agent}/environments/${env}/rollout`);
+  changeRollout = (agent: string, env: BindingEnvironment, action: string, expected_generation: number, release_id?: string) => this.request<RolloutRevision>(`/agents/${agent}/environments/${env}/rollout`, {method: "POST", body: JSON.stringify({action, expected_generation, ...(release_id ? {release_id} : {})})});
+  rolloutHistory = (agent: string) => this.request<RolloutRevision[]>(`/agents/${agent}/rollout-history`);
 }

@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useApi } from "../api/ApiContext";
 import type { Manifest } from "../api/types";
 import { ManifestView } from "../components/ManifestView";
+import { ReleasePanel } from "../components/ReleasePanel";
 import { BindingPanel } from "../components/BindingPanel";
 import { EvaluationPanel } from "../components/EvaluationPanel";
 import { CertificationPanel, PromotionAssessment, PromotionDecisionControls } from "../components/PromotionPolicyPanel";
@@ -35,9 +36,10 @@ export function VersionDetail() {
     <BindingPanel version={item} permissions={perms} onContext={setContextRevision}/>
     <EvaluationPanel version={item} permissions={perms} contextRevision={contextRevision} onContext={setContextRevision}/>
     <CertificationPanel version={item} permissions={perms}/>
+    <ReleasePanel version={item} permissions={perms}/>
     <section className="card"><div className="section-head"><h3>Promotion workflow</h3><PermissionAction permissions={perms} requires="promotion.request"><div className="row"><select id="promotion-target" defaultValue={targets[0]}>{targets.map((x) => <option key={x}>{x}</option>)}</select><button onClick={() => promote.mutate((document.getElementById("promotion-target") as HTMLSelectElement).value)}>Request promotion</button></div></PermissionAction></div>
       {!promotions.data?.length ? <Empty>No promotion requests yet.</Empty> : <div className="promotion-list">{promotions.data.map((p) => <article key={p.id}><div className="row spread"><div><strong>{p.source} → {p.target}</strong><span>{p.status} · requested by {p.requested_by}</span></div></div>{p.reviews?.map((r) => <p key={r.id} className="review"><strong>{r.stage}: {r.outcome}</strong> by {r.actor} — {r.reason}</p>)}{p.decision && <p className="review terminal"><strong>Final: {p.decision.outcome}</strong> by {p.decision.actor} — {p.decision.reason}</p>}
           <PromotionAssessment promotion={p} permissions={perms}/>{p.status === "PENDING" && <><PermissionAction permissions={perms} requires="promotion.review"><form className="inline-form" onSubmit={(e) => reviewSubmit(e, p.id)}><select name="stage"><option>EVALUATION</option><option>SECURITY</option><option>PLATFORM</option><option>COMPLIANCE</option></select><select name="outcome"><option>APPROVED</option><option>REJECTED</option><option>ABSTAINED</option></select><input name="reason" required placeholder="Review reason"/><button>Record review</button></form></PermissionAction><PromotionDecisionControls promotion={p} permissions={perms}/></>}</article>)}</div>}
-    </section><PermissionAction permissions={perms} requires="registry.publish"><section className="card"><h3>Publish capabilities</h3><p>Publication succeeds only when the lifecycle state exactly matches the environment.</p><div className="actions">{["DEV","UAT","STAGING","PROD"].map((env) => <button className="ghost" key={env} onClick={() => publish.mutate(env)}>Publish {env}</button>)}</div></section></PermissionAction>
+    </section><PermissionAction permissions={perms} requires="registry.publish"><section className="card"><h3>Publish capabilities</h3><p>Publication returns a currently eligible full release activation. Lifecycle approval alone does not expose capabilities.</p><div className="actions">{["DEV","UAT","STAGING","PROD"].map((env) => <button className="ghost" key={env} onClick={() => publish.mutate(env)}>Publish {env}</button>)}</div></section></PermissionAction>
   </div>;
 }

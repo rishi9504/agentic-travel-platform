@@ -7,7 +7,7 @@ from .errors import DomainError
 from .evaluation_domain import canonical_hash
 from .models import Agent, AgentVersion, PromotionRequest, PromotionDecision
 from .binding_models import EnvironmentSelectionRevision, CertificationContextAssertion
-from .promotion_models import PolicyActivation, PolicyEvaluation
+from .promotion_models import PolicyActivation, PolicyEvaluation, GovernedRisk
 from .promotion_policy import PolicyDocument
 from .release_models import EnvironmentRelease, ReleaseExecution, ReleaseEvent, ReleaseSmokeEvidence
 
@@ -31,6 +31,8 @@ def authority(db, version_id, env, revision_id, approval_id, assertion_id, reque
     if request.version_id != version.id or request.target != TARGET[env] or request.status != "APPROVED": fail("APPROVED_ENVIRONMENT_MILESTONE_REQUIRED")
     context = binding.resolve(db, version, revision_id)
     if not context["eligible"] or context['snapshot']['environment'] != env: fail("RELEASE_CONTEXT_INELIGIBLE")
+    risk = db.get(GovernedRisk, version.id)
+    if not risk or "promotion.policy.manage" not in auth.permissions(db, auth.Principal(risk.approved_by), agent.id): fail("RELEASE_RISK_AUTHORITY_INVALID")
     if "release.manage" not in auth.permissions(db, auth.Principal(requester), agent.id): fail("RELEASE_REQUESTER_UNAUTHORIZED", 403)
     if env != "DEV":
         if not promotion._independent(db, requester, agent, request): fail("INDEPENDENT_RELEASE_AUTHORIZER_REQUIRED", 403)
@@ -70,6 +72,12 @@ def create(db, actor, version_id, env, revision_id, approval_id, assertion_id=No
         "revision_id": revision_id, "approval_id": approval_id, "assertion_id": assertion_id,
         "target_digest": promotion.target_digest(db, version), "context_fingerprint": context['fingerprint'],
         "binding_context": context['snapshot'], "adapter": "fake.release.v1", "assurance": "LOCAL_SIMULATED", "customer_allocation": 0}
+    from .release_models import RolloutAssignment, RolloutRevision
+    selection = db.get(EnvironmentSelectionRevision, revision_id)
+    pointer = db.get(RolloutAssignment, (version.agent_id, env))
+    previous = db.get(RolloutRevision, pointer.revision_id) if pointer else None
+    intent.update(binding_set_id=selection.binding_set_id, studio_release_id=selection.studio_release_id,
+        runtime_release_id=selection.runtime_release_id, previous_release_id=previous.primary_id if previous else None)
     if env != "DEV":
         request = db.get(PromotionRequest, approval_id)
         policy = promotion._policy(db, request, version)
@@ -121,7 +129,8 @@ def claim(db, *, instant=None):
     work.lease_until = min(instant + timedelta(seconds=30), promotion.aware(release.deadline_at))
     event(db, release, "VALIDATING", "system:release", {"phase": work.phase, "fence": work.fence})
     return {"release_id": release.id, "intent_digest": release.digest, "operation_id": work.operation_id,
-        "fence": work.fence, "phase": work.phase, "context_fingerprint": release.intent['context_fingerprint']}
+        "fence": work.fence, "phase": work.phase, "context_fingerprint": release.intent['context_fingerprint'],
+        "deadline_at": promotion.aware(release.deadline_at).isoformat(), "lease_until": promotion.aware(work.lease_until).isoformat()}
 
 
 def accept(db, observation, *, instant=None):

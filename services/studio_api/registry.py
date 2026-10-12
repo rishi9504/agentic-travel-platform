@@ -44,6 +44,8 @@ class CapabilitySearchResult:
     health: dict
     status: str
     published_at: datetime
+    verification: str
+    release_id: str | None
 
     def as_dict(self):
         return asdict(self)
@@ -59,6 +61,9 @@ class SqlCapabilitySearch:
     def search(self, db, query):
         if query.environment not in ELIGIBLE_STATE or not 1 <= query.limit <= 100:
             raise DomainError("Invalid registry search", 422)
+        from .promotion_domain import lock_governance
+        from .rollout_domain import entry_eligible
+        lock_governance(db)
         statement = select(CapabilityRegistryEntry).where(CapabilityRegistryEntry.environment == query.environment)
         if query.active_only:
             statement = statement.where(CapabilityRegistryEntry.status == "ACTIVE")
@@ -71,6 +76,8 @@ class SqlCapabilitySearch:
                 return []
             statement = statement.where(CapabilityRegistryEntry.provider_id.in_(query.provider_ids))
         rows = db.scalars(statement.order_by(CapabilityRegistryEntry.published_at.desc(), CapabilityRegistryEntry.id).limit(500)).all()
+        if query.active_only:
+            rows = [row for row in rows if entry_eligible(db, row)]
         wanted_topics = {topic.casefold() for topic in query.topics}
         needle = query.text.casefold() if query.text else None
 
@@ -112,6 +119,7 @@ def result(entry):
         input_schema_ref=entry.input_schema_ref, output_schema_ref=entry.output_schema_ref,
         routing=entry.routing_metadata, quality=entry.quality_metadata,
         health=entry.health_metadata, status=entry.status, published_at=published_at,
+        verification=entry.verification, release_id=entry.release_id,
     )
 
 
@@ -122,65 +130,25 @@ def _publication_lock(db, environment, capability_key):
 
 
 def publish(db, version_id, environment, actor):
-    if environment not in ELIGIBLE_STATE:
-        raise DomainError("Unknown registry environment", 422)
-    version = db.scalar(select(AgentVersion).where(AgentVersion.id == version_id).with_for_update())
-    if version is None:
-        raise DomainError("Resource not found", 404)
-    agent = db.scalar(select(Agent).where(Agent.id == version.agent_id).with_for_update())
-    auth.require(db, actor, "registry.publish", agent.id)
-    record = db.get(AgentManifestRecord, version.id)
-    if version.content_format != "AGENT_MANIFEST" or record is None:
-        raise DomainError("Legacy configuration versions cannot be published; create a validated manifest version")
-    try:
-        manifest = validate_manifest(record.manifest_schema_version, record.document)
-    except ValueError as exc:
-        raise DomainError(str(exc), 422) from exc
-
-    entries = []
-    for capability in sorted(manifest.capabilities, key=lambda item: item.key):
-        _publication_lock(db, environment, capability.key)
-        exact = db.scalar(select(CapabilityRegistryEntry).where(
-            CapabilityRegistryEntry.environment == environment,
-            CapabilityRegistryEntry.capability_key == capability.key,
-            CapabilityRegistryEntry.version_id == version.id,
-        ))
-        if exact is not None:
-            entries.append(exact)
-            continue
-        if agent.archived or not version.frozen or version.state != ELIGIBLE_STATE[environment]:
-            raise DomainError(f"Version state must be {ELIGIBLE_STATE[environment]} to publish to {environment}")
-        current = db.scalar(select(CapabilityRegistryEntry).where(
-            CapabilityRegistryEntry.environment == environment,
-            CapabilityRegistryEntry.capability_key == capability.key,
-            CapabilityRegistryEntry.status == "ACTIVE",
-        ).with_for_update())
-        routing = {**manifest.routing.model_dump(mode="json"), "description": capability.description}
-        entry = CapabilityRegistryEntry(
-            id=str(uuid4()),
-            environment=environment, capability_key=capability.key, provider_type="agent",
-            provider_id=agent.id, provider_version=version.number, version_id=version.id,
-            input_schema_ref=manifest.input_schema_ref, output_schema_ref=manifest.output_schema_ref,
-            routing_metadata=routing,
-            quality_metadata={"task_success": None, "routing_accuracy": None, "p95_latency_ms": None, "average_cost": None},
-            health_metadata={"status": "UNKNOWN"},
-        )
-        if current is not None:
-            current.status = "SUPERSEDED"
-            current.active_slot = None
-            current.ended_at = datetime.now(timezone.utc)
-            db.flush()  # Release the unique ACTIVE slot before inserting its replacement.
-        db.add(entry)
-        db.flush()
-        if current is not None:
-            current.superseded_by_id = entry.id
-            _audit(db, actor, "registry.superseded", current, agent.id, superseded_by_id=entry.id)
-        _audit(db, actor, "registry.published", entry, agent.id, environment=environment, capability_key=capability.key, version_id=version.id)
-        entries.append(entry)
-    return entries
+    """Compatibility endpoint: return an eligible full activation, never create exposure."""
+    from . import promotion_domain as promotion, rollout_domain as rollout, domain
+    from .release_models import EnvironmentRelease
+    promotion.lock_governance(db)
+    if environment not in ELIGIBLE_STATE: raise DomainError("Unknown registry environment", 422)
+    version = domain.get(db, AgentVersion, version_id)
+    auth.require(db, actor, "registry.publish", version.agent_id)
+    if version.content_format != "AGENT_MANIFEST": raise DomainError("Legacy configuration versions cannot be published; create a validated manifest version")
+    revision = rollout.current(db, version.agent_id, environment)
+    row = db.get(EnvironmentRelease, revision.primary_id) if revision and revision.primary_id else None
+    if not row or row.version_id != version_id or not rollout.route_eligible(db, row):
+        raise DomainError("ELIGIBLE_FULL_RELEASE_ACTIVATION_REQUIRED")
+    return list(db.scalars(select(CapabilityRegistryEntry).where(CapabilityRegistryEntry.release_id == row.id,
+        CapabilityRegistryEntry.status == "ACTIVE").order_by(CapabilityRegistryEntry.capability_key)))
 
 
 def change_status(db, entry_id, status, actor):
+    from .promotion_domain import lock_governance
+    lock_governance(db)
     if status not in TERMINAL_STATUSES:
         raise DomainError("Status must be UNPUBLISHED or DEPRECATED", 422)
     entry = db.scalar(select(CapabilityRegistryEntry).where(CapabilityRegistryEntry.id == entry_id).with_for_update())

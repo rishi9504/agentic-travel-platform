@@ -154,7 +154,7 @@ routing data from the exact frozen manifest. Quality placeholders (`task_success
 mutable observations on the registry entry. No endpoint mutates those observations
 until the evaluation/observability policy exists.
 
-New publication uses this exact mapping:
+Historical Task 003 publication used this mapping (superseded for serving by 005.2 below):
 
 | Registry environment | Required current lifecycle |
 |---|---|
@@ -208,5 +208,27 @@ Current APIs:
 | GET `/registry/entries/{id}` | Fetch an authorized historical/provider entry |
 | POST `/registry/entries/{id}/status` | Unpublish or deprecate without deletion |
 
-This task does not add runtime endpoints, endpoint/credential bindings, semantic
+Task 003 did not add runtime endpoints, endpoint/credential bindings, semantic
 retrieval, generated routing metadata, quality ingestion or deployment automation.
+
+
+## Current release serving contract (Task 005.2)
+
+The earlier exact-retry rule is tightened: POST registry publication only returns a
+currently eligible full environment release activation. Lifecycle equality is replaced
+by exact approved environment milestone plus current binding/policy/certificate authority.
+Rollback reuses the unique descriptor and appends RegistryActivation history. All
+registry writers and current eligibility reads share governance; full activation takes
+sorted capability locks and replaces complete bundles in one transaction.
+
+Existing descriptor rows migrate LEGACY_UNVERIFIED without invented certification.
+Authorized history retains them, but active search and runtime-only PROD entry reads
+exclude them. VERIFIED identifies local release authority; health remains LOCAL_SIMULATED.
+Removing one capability or displacing a bundle makes the old primary ineligible. There
+is one ACTIVE registry primary; canary allocation belongs to RolloutRevision and the
+local simulator, not a second ACTIVE row.
+
+Task 006 must select the eligible primary/candidate under the current revision, honor
+PAUSE and recheck live authority at invocation. Cached ACTIVE alone is insufficient.
+SQL discovery is lexical; runtime execution, semantic retrieval and remote enforcement
+remain deferred. See [migration and runtime contract](../design/005.2-environment-release-rollout-rollback.md#post-implementation-record).

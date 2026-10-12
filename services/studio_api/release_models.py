@@ -51,3 +51,32 @@ class ReleaseSmokeEvidence(Record, Base):
     context_fingerprint: Mapped[str] = mapped_column(String(64))
     outcome: Mapped[str] = mapped_column(String(20))
     evidence: Mapped[dict] = mapped_column(JSON)
+
+
+class RolloutRevision(Record, Base):
+    __tablename__ = "rollout_revisions"
+    __table_args__ = (UniqueConstraint("agent_id", "environment", "generation"), CheckConstraint("allocation IN (0,10,100) AND generation > 0", name="ck_rollout_allocation"))
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), index=True)
+    environment: Mapped[str] = mapped_column(String(20))
+    generation: Mapped[int] = mapped_column(Integer)
+    primary_id: Mapped[str | None] = mapped_column(ForeignKey("environment_releases.id"), nullable=True)
+    candidate_id: Mapped[str | None] = mapped_column(ForeignKey("environment_releases.id"), nullable=True)
+    allocation: Mapped[int] = mapped_column(Integer)
+    action: Mapped[str] = mapped_column(String(20))
+    authorized_by: Mapped[str] = mapped_column(String(200))
+
+
+class RolloutAssignment(Base):
+    __tablename__ = "rollout_assignments"
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    environment: Mapped[str] = mapped_column(String(20), primary_key=True)
+    generation: Mapped[int] = mapped_column(Integer)
+    revision_id: Mapped[str] = mapped_column(ForeignKey("rollout_revisions.id"))
+
+
+class RegistryActivation(Record, Base):
+    __tablename__ = "registry_activations"
+    release_id: Mapped[str] = mapped_column(ForeignKey("environment_releases.id"), index=True)
+    rollout_id: Mapped[str] = mapped_column(ForeignKey("rollout_revisions.id"))
+    entry_id: Mapped[str] = mapped_column(ForeignKey("capability_registry_entries.id"))
+    kind: Mapped[str] = mapped_column(String(20))

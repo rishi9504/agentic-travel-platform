@@ -1,6 +1,6 @@
 # Decision 11 — Separate Release Intent, Readiness and Exposure
 
-**Status:** existing lifecycle/registry foundation; release/rollout models planned in
+**Status:** local release reconciliation, rollout and rollback implemented in
 [005.2](../../design/005.2-environment-release-rollout-rollback.md).
 
 ## Start with a deployment failure
@@ -55,10 +55,18 @@ the accepted record.
 
 ## Read and test
 
-Current code: [registry.py](../../../services/studio_api/registry.py) publish/change_status
-and [domain.py](../../../services/studio_api/domain.py) decide/deprecation.
-Inspect the exact-entry early return and capability locks. After implementation, link
-actual release reconciliation and activation symbols plus concurrent rollback tests.
+Current code: `release_domain.create/claim/accept`, `ReleaseWorker.run_once`,
+`rollout_domain.command/_activate/route_eligible/simulate_route`, and
+`registry.publish/change_status` implement the intent, fence and serving boundary.
+See [release_domain.py](../../../services/studio_api/release_domain.py),
+[rollout_domain.py](../../../services/studio_api/rollout_domain.py) and
+[test_releases.py](../../../services/studio_api/tests/test_releases.py).
+`test_governed_activation_waiting_behind_revocation_cannot_expose` forces PostgreSQL
+policy/certificate/evidence/binding ordering; `test_concurrent_full_and_rollback_have_one_generation_winner`
+checks generation conflict; `test_partial_full_activation_failure_rolls_back_every_capability`
+checks all-or-nothing capability replacement. Exact legacy publication retries also
+require current eligible full activation. Legacy descriptors remain historical but
+LEGACY_UNVERIFIED rows cannot serve through active search.
 
 Exercise: revoke certification while another transaction activates traffic. Expected:
 a serialized valid outcome or conflict, with no newly eligible revoked route. Explain how
@@ -102,6 +110,38 @@ transaction and has no external uncertainty. Move to a destination controller/ou
 release work must cross processes/accounts and measured reconciliation delays exceed the
 service objective; preserve stable phase identities and destination trust/idempotency.
 
-The additive foundation and migration are implemented; rollout revisions, registry serving
-migration and rollback remain in progress. No cloud deployment or real traffic claim is
+The additive migrations, rollout revisions, verified registry serving projection and
+rollback are implemented locally. No cloud deployment or real traffic claim is
 made. See the [checkpoint results and lock graph](../../design/005.2-environment-release-rollout-rollback.md#foundation-checkpoint---implemented-2026-10-12).
+
+
+## Worked activation and rollback - implemented 2026-10-12
+
+v1 owns maps and data. v2 passes simulated smoke, then INTERNAL records it at zero.
+CANARY records allocation 10 while v1 retains both ACTIVE registry descriptors. Bucket
+0 selects v2; bucket 99 selects v1 only while current authority is valid. FULL clears
+both old slots and sets both v2 slots in one SQL transaction. Activation history records
+all descriptor changes. Rollback appends a new revision and reuses v1 descriptor IDs;
+it does not insert duplicate environment/capability/version rows or erase v2 history.
+
+Exercise: inject a failure after the first v2 descriptor is inserted. Expected: both
+v1 descriptors and previous generation survive, with no partially committed audit.
+Run `test_partial_full_activation_failure_rolls_back_every_capability`. Next revoke
+v1 policy before rollback. Expected: blocked rollback and explicit PAUSE/no-route,
+not a bypass based on last week's approval. `test_release_metrics_and_rejected_rollback_preserve_no_route`
+checks durable rejection observations. Separate environment assignments survive later
+lifecycle approval: `test_distinct_environment_versions_survive_lifecycle_progress`.
+
+Total lock order is governance, version/request/agent, sorted evidence runs, environment
+assignment, sorted capability keys, descriptors. Current code uses the global mutex to
+serialize authority and registry writers; external adapter work runs outside it. This
+simplifies safety at the cost of read/mutation contention. Measure p95 lock wait before
+introducing narrower locks, rather than removing governance from a convenient endpoint.
+
+Expiry and critical revocation both fail local selection closed; neither claims a remote
+network stop. ROUTE_INELIGIBLE preserves desired NONE and external_stop_confirmed false.
+Task 006 must honor live eligibility when consuming the exact primary/candidate and
+context. A cache of ACTIVE descriptors cannot replace this check. The completed demo
+is LOCAL_SIMULATED and ends paused. Recovery commands, migration compatibility,
+validation outcomes and remaining cloud boundaries are in the
+[implementation record](../../design/005.2-environment-release-rollout-rollback.md#post-implementation-record).

@@ -48,6 +48,6 @@ constraints.
 
 ## Current boundary
 
-Chapters 1–8 explain foundations implemented through Task 004.3, while identifying future runtime/deployment boundaries. Chapter 9 explains implemented Task 005 offline policy/certification; chapters 10–11 remain the 005.1/005.2 designs. Chapter 12 describes proposed runtime/travel behavior; it is not an implementation claim.
+Chapters 1–8 explain foundations implemented through Task 004.3, while identifying future runtime/deployment boundaries. Chapter 9 explains implemented Task 005 offline policy/certification; chapters 10–11 explain implemented local binding/release mechanisms in 005.1/005.2. Chapter 12 describes proposed runtime/travel behavior; it is not an implementation claim.
 
 Before 005 read 3, 5, 8 and 9; before 005.1 read 10; before 005.2 read 11. After each task, follow the [learning documentation contract](../learning-documentation-contract.md): add actual code symbols, exact tests, results and design deviations. See the [discussion ledger](../project-context.md) and [ADRs](../adrs/README.md) for continuity.

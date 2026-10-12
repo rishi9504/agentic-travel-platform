@@ -59,6 +59,17 @@
       "outcome",
       "blockers",
       "expires_at"
+    ],
+    "ReleaseInput": [
+      "environment",
+      "revision_id",
+      "approval_id",
+      "assertion_id"
+    ],
+    "RolloutInput": [
+      "action",
+      "expected_generation",
+      "release_id"
     ]
   },
   "paths": {
@@ -246,6 +257,19 @@
     ],
     "/releases/{id}/cancel": [
       "post"
+    ],
+    "/agents/{id}/environments/{environment}/rollout": [
+      "get",
+      "post"
+    ],
+    "/agents/{id}/rollout-history": [
+      "get"
+    ],
+    "/agents/{id}/environments/{environment}/simulated-route": [
+      "get"
+    ],
+    "/agents/{id}/release-metrics": [
+      "get"
     ]
   }
 }

@@ -146,8 +146,12 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
         return auth.readable_agent_ids(db, actor, "registry.read")
 
     def read_registry_entry(db, actor, id):
-        obj = domain.get(db, CapabilityRegistryEntry, id)
-        if obj.environment != "PROD" or obj.status != "ACTIVE" or "runtime.consume" not in auth.permissions(db, actor):
+        from .promotion_domain import lock_governance
+        from .rollout_domain import entry_eligible
+        lock_governance(db)
+        obj = db.get(CapabilityRegistryEntry, id)
+        if not obj: raise domain.DomainError("Resource not found", 404)
+        if obj.environment != "PROD" or not entry_eligible(db, obj) or "runtime.consume" not in auth.permissions(db, actor):
             auth.require(db, actor, "registry.read", obj.provider_id)
         return obj
 
@@ -189,6 +193,8 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
 
     @app.delete("/agents/{id}", status_code=204)
     def delete_agent(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
+        from .promotion_domain import lock_governance
+        lock_governance(db)
         obj = domain.editable_agent(db, id, actor, "agent.delete")
         if db.scalar(select(CapabilityRegistryEntry.id).where(
             CapabilityRegistryEntry.provider_id == id, CapabilityRegistryEntry.status == "ACTIVE"

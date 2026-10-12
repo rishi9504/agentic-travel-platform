@@ -15,7 +15,7 @@ export type RoleAssignment = { id: string; subject: string; role: string; scope_
 export type Review = { id: string; request_id: string; stage: string; outcome: string; actor: string; reason: string; created_at: string };
 export type Decision = { id: string; request_id: string; outcome: string; actor: string; reason: string; created_at: string };
 export type Promotion = { id: string; version_id: string; source: string; target: string; status: string; requested_by: string; created_at: string; decision?: Decision | null; reviews?: Review[] };
-export type RegistryEntry = { entry_id?: string; id?: string; environment: string; capability_key: string; provider_type: string; provider_id: string; provider_version: number; version_id: string; input_schema_ref: string; output_schema_ref: string; routing: Record<string, unknown>; status: string; published_at: string };
+export type RegistryEntry = { verification?: string; release_id?: string | null; entry_id?: string; id?: string; environment: string; capability_key: string; provider_type: string; provider_id: string; provider_version: number; version_id: string; input_schema_ref: string; output_schema_ref: string; routing: Record<string, unknown>; status: string; published_at: string };
 export type AuditEvent = { id: string; actor: string; action: string; entity_id: string; scope_type: string; scope_id: string; details: Record<string, unknown>; created_at: string };
 export type DatasetVersion = { id: string; dataset_id: string; dataset_name: string; number: number; purpose: string; visibility: "VISIBLE" | "HIDDEN"; status: string; content_hash: string; case_count: number };
 export type SuiteVersion = { id: string; suite_id: string; suite_name: string; number: number; visibility: "VISIBLE" | "HIDDEN"; content_hash: string; evaluator_version_ids: string[]; aggregation?: Record<string, unknown> };
@@ -35,3 +35,7 @@ export interface PlatformSummary { id: string; component: "STUDIO" | "RUNTIME"; 
 export interface EnvironmentSelection { id: string; generation: number; binding_set_id: string; studio_release_id: string; runtime_release_id: string; enabled_capabilities: string[] }
 export interface BindingValidation { id: string; revision_id: string; outcome: string; blockers: string[]; expires_at: string }
 export interface ContextAssertion { id: string; revision_id: string; status: string; expires_at: string }
+
+export interface EnvironmentRelease {id: string; agent_id: string; version_id: string; environment: BindingEnvironment; revision_id: string; desired: string; observed_state: string; observed: Record<string, unknown>; assurance: string; customer_allocation: number; deadline_at: string; eligible: boolean; blocker: string | null}
+export interface ReleaseDetail extends EnvironmentRelease {events: {id: string; kind: string; created_at: string; details: Record<string, unknown>}[]}
+export interface RolloutRevision {id: string; generation: number; environment: BindingEnvironment; primary_id: string | null; candidate_id: string | null; allocation: number; action: string; authorized_by: string; eligible_primary?: boolean}

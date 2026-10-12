@@ -1,8 +1,8 @@
 # Promotion and Environments
 
 **Status:** Task 005 implements offline policy assessment and certification on the
-existing lifecycle. Environment bindings (005.1), releases/traffic (005.2) and
-runtime enforcement (006) remain future work. See the
+existing lifecycle. Environment bindings (005.1) and local release/rollout reconciliation
+(005.2) are implemented; real deployment and runtime enforcement (006) remain future work. See the
 [release design](../design/005.2-environment-release-rollout-rollback.md).
 
 Logical lifecycle:
@@ -64,6 +64,22 @@ included in the assessment fingerprint; STAGING/PRODUCTION approval additionally
 currently valid separate context assertion. Selecting a new binding/platform revision or
 revoking assurance makes the old approval stale. Historical offline policies/certificates
 remain usable only within their explicitly offline claim; lifecycle approval still does not
-deploy or grant remote access. 005.2 must consume context validity for release intent.
+deploy or grant remote access. 005.2 consumes current context validity for release intent and exposure.
 The [binding record](../design/005.1-environment-bindings-platform-compatibility.md#post-implementation-record)
 explains exact run locking, snapshot preservation and the conservative generation rule.
+
+
+## Release authority (Task 005.2)
+
+Lifecycle approval is a historical milestone, not an environment pointer. Releases
+select exact immutable artifact/context/approval per environment. Later lifecycle
+progress does not overwrite an earlier eligible release; deprecation does invalidate
+it. `release_domain.authority` rechecks current approver/requester/review authority,
+policy activation, assessment fingerprint, certificate assertion and compatibility.
+Governed release authorizers must be independent of current and request-time owners.
+
+The fake worker produces simulated READY at zero initial allocation. Explicit rollout
+revisions control candidate and primary selection; full activation switches the entire
+capability bundle atomically. Rollback needs historical activation and current eligibility;
+PAUSE does not need an eligible fallback. Expiry and revocation block local selection
+without claiming that external traffic stopped. See the [005.2 implementation and failure tests](../design/005.2-environment-release-rollout-rollback.md#post-implementation-record).
