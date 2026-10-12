@@ -73,3 +73,35 @@ controller/broker. It is deferred here, not claimed as implemented. A saga would
 a genuine multi-step distributed operation with defined compensations; do not use the name
 as a synonym for any background job. Destination-account trust/signature validation remains
 a future deployment design.
+
+
+## Implemented foundation checkpoint - 2026-10-12
+
+`release_domain.create` persists an immutable intent plus a separate `ReleaseExecution`.
+`ReleaseWorker.run_once` claims and commits, calls its trusted local adapter without SQL
+locks, then commits `accept`. This is desired-state reconciliation rather than synchronous
+work in an approval transaction. `ReleaseEvent` describes accepted or rejected observations;
+it does not make this database an event-sourced system. The lease/fence is a database
+acceptance boundary, not a promise that an external write was cancelled.
+
+Worked crash: process A commits DEPLOY claim then disappears. Its lease expires; process B
+claims with the same operation identity and a newer fence. A's late result is rejected; B's
+matching result queues a separately checked SMOKE phase. A smoke PASS yields simulated READY,
+never traffic. Tests: `test_release_lease_takeover_rejects_old_and_expired_callback` and
+`test_release_restart_readiness_is_simulated_zero_and_does_not_publish` in
+[test_releases.py](../../../services/studio_api/tests/test_releases.py).
+
+Exercise: cancel while a callback is waiting on governance. Expected: cancellation advances
+the fence and commits; the callback returns false, observed state stays CANCELLED, and no
+registry descriptor is published. `test_release_cancel_and_callback_are_serialized` forces
+this PostgreSQL order. Receipt retries also recheck context and cannot revive invalid intent.
+
+This mechanism costs persisted queue/lease records, repeated authority checks and global
+mutex contention. Prefer a synchronous local operation only when it cannot outlive the
+transaction and has no external uncertainty. Move to a destination controller/outbox when
+release work must cross processes/accounts and measured reconciliation delays exceed the
+service objective; preserve stable phase identities and destination trust/idempotency.
+
+The additive foundation and migration are implemented; rollout revisions, registry serving
+migration and rollback remain in progress. No cloud deployment or real traffic claim is
+made. See the [checkpoint results and lock graph](../../design/005.2-environment-release-rollout-rollback.md#foundation-checkpoint---implemented-2026-10-12).

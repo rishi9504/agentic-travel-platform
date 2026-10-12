@@ -12,7 +12,7 @@ class Principal:
     name: str
 
 
-READ = {"agent.read", "evaluation.visible.read", "evaluation.summary.read", "promotion.read", "registry.read", "promotion.policy.read", "certification.read", "binding.read"}
+READ = {"agent.read", "evaluation.visible.read", "evaluation.summary.read", "promotion.read", "registry.read", "promotion.policy.read", "certification.read", "binding.read", "release.read"}
 ROLE_PERMISSIONS = {
     "AGENT_OWNER": READ | {"agent.create", "agent.update", "agent.delete", "version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read", "promotion.request", "rbac.builders.manage", "rbac.read", "audit.read"},
     "BUILDER": READ | {"version.create", "version.update", "version.delete", "evaluation.visible.run", "evaluation.visible.detail.read"},
@@ -23,7 +23,7 @@ ROLE_PERMISSIONS = {
 ALL_PERMISSIONS = set().union(*ROLE_PERMISSIONS.values()) | {
     "promotion.approve", "evaluation.hidden.run", "evaluation.hidden.read",
     "rbac.manage", "policy.override", "rollback.invoke",
-    "registry.publish", "registry.update",
+    "registry.publish", "registry.update", "release.manage", "release.cancel",
     "evaluation.assets.visible.manage", "evaluation.assets.hidden.manage",
     "evaluation.visible.detail.read", "evaluation.hidden.detail.read",
     "evaluation.summary.read", "evaluation.run.cancel", "evaluation.run.recover",

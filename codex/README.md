@@ -19,7 +19,7 @@ trade-offs and known limitations.
 | 004.3 | DONE | Physical-call admission, evaluator contracts, runnable scheduling, incremental completion and repair verified locally on SQLite and PostgreSQL |
 | 005 | DONE — offline promotion policy and certification verified | [Promotion policies and hidden certification](005-promotion-policies-hidden-certification.md) |
 | 005.1 | DONE - binding context and compatibility locally verified | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
-| 005.2 | NEXT - ready to start | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
+| 005.2 | IN PROGRESS - release reconciliation foundation | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
 | 006 | PLANNED | Super Agent runtime |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 

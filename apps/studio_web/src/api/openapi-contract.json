@@ -234,6 +234,18 @@
     ],
     "/agents/{id}/binding-metrics": [
       "get"
+    ],
+    "/versions/{id}/releases": [
+      "post"
+    ],
+    "/agents/{id}/releases": [
+      "get"
+    ],
+    "/releases/{id}": [
+      "get"
+    ],
+    "/releases/{id}/cancel": [
+      "post"
     ]
   }
 }
