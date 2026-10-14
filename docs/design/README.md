@@ -1,5 +1,7 @@
 # Design Notes Index
 
+For one continuous reading page with the full sources and an integrated explanation, use the [architecture and design handbook through 005.1](../handbook-through-005.1.md). It is a pinned checkpoint edition; this index tracks later work too.
+
 Codex prompts specify **what must be implemented**. Companion design notes explain **why the architecture is shaped that way**, which alternatives were rejected, how failures are handled, and how the decision should evolve at scale.
 
 Beginning with Task 004, every implementation prompt must have one same-numbered companion note:

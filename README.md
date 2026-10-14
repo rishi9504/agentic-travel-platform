@@ -34,6 +34,8 @@ packages/
 
 ## Learn while building
 
+**Read everything through Task 005.1 in one place:** [Architecture and design handbook](docs/handbook-through-005.1.md). Includes the integrated explanation, design choices, trade-offs, failure drills and full checkpoint source documents. This is a pinned learning edition; the live task status below includes later work.
+
 Start at the [documentation and learning map](docs/README.md). The [system design chapters](docs/system-design-agent-mapping/README.md) connect each pattern to its problem, benefits, trade-offs, source code, tests and failure exercises. The [learning documentation contract](docs/learning-documentation-contract.md) makes these updates part of task completion. [Decision records](docs/adrs/README.md) and the [discussion ledger](docs/project-context.md) preserve rationale and project continuity.
 
 ## Architecture docs

@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+For one continuous reading page with the full sources and an integrated explanation, use the [architecture and design handbook through 005.1](../handbook-through-005.1.md). It is a pinned checkpoint edition; this index tracks later work too.
+
 These records capture choices and consequences, with explicit implementation scope.
 Task 005 offline authority and 005.1 binding context are implemented; local release reconciliation and rollout are implemented in 005.2; real deployment remains deferred.
 Supersede a record explicitly when its choice changes.

@@ -1,5 +1,7 @@
 # Designing a Production-Oriented Agent Platform
 
+For the full single-page reading edition, including design rationale and complete checkpoint sources, read the [handbook through 005.1](../handbook-through-005.1.md). This shorter guide also mentions subsequent 005.2 work and planned runtime behavior.
+
 Agent applications often begin with a prompt, a few tools and one model call. That
 is enough to prove an interaction, but it does not answer the production questions:
 Who may change the behavior? What exactly was evaluated? Which version is serving?
@@ -126,8 +128,7 @@ records what happened, but has no authority to publish an agent.
 Task 005 now checks whether those observations meet the chosen versioned policy. The result is
 reproducible because policy and evidence identities are explicit. Independent approval
 answers a different question: whether an authorized person permits this transition.
-Certification records the assertion and its limited validity. These are proposed
-extensions to the implemented evidence and approval foundations.
+Certification records the assertion and its limited validity. These mechanisms are implemented for Task 005's offline scope. Environment context is implemented in 005.1; neither claim alone establishes live deployment or serving authority.
 
 Now suppose a worker repair changes a metric between assessment and approval.
 A passing screen cannot be trusted indefinitely. Approval must verify the current evidence

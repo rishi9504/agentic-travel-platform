@@ -1,5 +1,7 @@
 # System Design Through an Agent Platform
 
+For one continuous reading page with the full sources and an integrated explanation, use the [architecture and design handbook through 005.1](../handbook-through-005.1.md). It is a pinned checkpoint edition; this index tracks later work too.
+
 This folder turns the platform's implementation decisions into reusable system-design
 lessons. It is written for learning: start with the intuition, connect it to the
 agent platform, examine the failure it prevents, and then practice defending the
