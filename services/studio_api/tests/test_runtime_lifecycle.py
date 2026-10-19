@@ -229,3 +229,14 @@ def test_runtime_expired_final_write_cannot_revive_interrupted_request(factory,c
     with factory.begin() as db:db.get(RuntimeControl,id).deadline_at=utc()-timedelta(seconds=1)
     assert service.store.finish(id,empty(id,'SUCCEEDED'))['status']=='INTERRUPTED'
     assert service.run(actor,body,'late')['status']=='INTERRUPTED'
+
+
+def test_runtime_role_revocation_during_classification_stops_following_model_calls(factory,client):
+    from services.studio_api.models import RoleAssignment
+    class Classifier(FakeClassifier):
+        def classify(self,context):
+            with factory.begin() as db:
+                for role in db.scalars(select(RoleAssignment).where(RoleAssignment.subject=='consumer')):db.delete(role)
+            return super().classify(context)
+    result=RuntimeService(factory,classifier=Classifier()).run(Principal('consumer'),{'query':'Hello'})
+    assert result['status']=='BLOCKED' and result['calls']==1 and result['execution_calls']==0 and result['evidence']==[]

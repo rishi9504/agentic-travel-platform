@@ -53,6 +53,7 @@ class Store:
             if run.status=='RUNNING':
                 if context:
                     try:
+                        self.authority.authorize_request(db,auth.Principal(context.actor),context.request.environment)
                         for candidate in context.admitted.values():self.authority.check_in_transaction(db,context,candidate)
                     except DomainError:
                         result={**result,'status':'BLOCKED','evidence':[],'provenance':[],'answer':'Current authority does not permit returning this result.',

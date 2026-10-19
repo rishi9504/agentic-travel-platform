@@ -367,7 +367,9 @@ references and raw certification evidence never reach the planner/executor.
 Limits defaults are 60 seconds, 5 candidates, 4 steps, 1 replan, 1 classified safe retry,
 8 total physical-call reservations and a 10-second per-call cap bounded by remaining time.
 Configuration can only lower those values. Classification, extraction, planning, checking
-and each executor/authentication retry reserve the same global budget. Deterministic fake
+and each executor/authentication retry reserve the same global budget. Caller consume/preview
+authority is checked before and after every physical call, including those model-stage ports;
+role revocation during classification cannot permit later planning calls. Deterministic fake
 usage reserves two tokens per physical-call attempt and zero monetary cost; no real provider
 billing assertion is made. Denied capacity may conservatively consume a budget reservation.
 The shared public RateLimitCoordinator port can be injected; its reservation stays active

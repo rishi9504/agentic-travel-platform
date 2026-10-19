@@ -7,6 +7,7 @@ from .authority import RuntimeAuthority
 from .execution import Limits,Calls,REQUEST_SLOTS
 from .store import Store,empty
 from services.studio_api.errors import DomainError
+from services.studio_api import authorization as auth,promotion_domain as promotion
 from services.studio_api.runtime_models import RuntimeTrace
 from services.studio_api.evaluation_adapters import AdapterFailure
 
@@ -50,7 +51,15 @@ class RuntimeService:
         return snapshot
 
     def physical(self,context,function):
-        return self.calls.invoke(context,function)
+        # Classification/planning/checking calls also require current caller authority.
+        def authorize():
+            with self.factory.begin() as db:
+                promotion.lock_governance(db)
+                self.authority.authorize_request(db,auth.Principal(context.actor),context.request.environment)
+        authorize()
+        value=self.calls.invoke(context,function)
+        authorize()
+        return value
 
     def validate_plan(self,context):
         plan=Plan.model_validate(self.physical(context,lambda cancel,deadline:self.planner.plan(self.provider_context(context,cancel,deadline))))
