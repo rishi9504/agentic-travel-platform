@@ -1,5 +1,8 @@
 # Codex Prompt 006 — Super Agent Runtime
 
+Status: IN PROGRESS - 2026-10-19.
+Companion: [design](../docs/design/006-super-agent-runtime.md).
+
 Run this task only after RBAC, Agent Manifest/Capability Registry, evaluation foundations, and promotion policy work are complete.
 
 Read the Super Agent and capability-registry architecture documents plus the implemented registry interfaces and existing tests.

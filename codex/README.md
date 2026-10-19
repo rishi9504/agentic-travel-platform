@@ -20,7 +20,7 @@ trade-offs and known limitations.
 | 005 | DONE — offline promotion policy and certification verified | [Promotion policies and hidden certification](005-promotion-policies-hidden-certification.md) |
 | 005.1 | DONE - binding context and compatibility locally verified | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
 | 005.2 | DONE - local release/rollout/rollback verified | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
-| 006 | PLANNED | Super Agent runtime |
+| 006 | IN PROGRESS - bounded runtime skeleton | Super Agent runtime |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 
 ## Next task

@@ -19,6 +19,7 @@ from .evaluation_api import create_router as create_evaluation_router
 from .promotion_api import create_router as create_promotion_router
 from .binding_api import create_router as create_binding_router
 from .release_api import create_router as create_release_router
+from .runtime_api import create_router as create_runtime_router
 
 
 class Input(BaseModel):
@@ -83,7 +84,7 @@ def serialize(obj):
     return {key: value.replace(tzinfo=timezone.utc) if isinstance(value, datetime) and value.tzinfo is None else value for key, value in values.items()}
 
 
-def create_app(factory=None, tokens=None, capability_search=None, cors_origins=None):
+def create_app(factory=None, tokens=None, capability_search=None, cors_origins=None, runtime_service=None):
     app = FastAPI(title="Studio API", version="0.4.2")
     factory = factory or session_factory()
     capability_search = capability_search or registry.SqlCapabilitySearch()
@@ -363,6 +364,7 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
     app.include_router(create_promotion_router(session, principal))
     app.include_router(create_binding_router(session, principal))
     app.include_router(create_release_router(session, principal))
+    app.include_router(create_runtime_router(factory, principal, runtime_service))
 
     return app
 
