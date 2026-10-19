@@ -4,7 +4,7 @@ from typing import Any, Literal, Protocol, TypeVar
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, revalidate_instances="always")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, revalidate_instances="always", allow_inf_nan=False)
 
 class RuntimeInput(Strict):
     query: str = Field(min_length=1, max_length=4000)

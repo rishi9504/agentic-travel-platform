@@ -240,3 +240,11 @@ def test_runtime_role_revocation_during_classification_stops_following_model_cal
             return super().classify(context)
     result=RuntimeService(factory,classifier=Classifier()).run(Principal('consumer'),{'query':'Hello'})
     assert result['status']=='BLOCKED' and result['calls']==1 and result['execution_calls']==0 and result['evidence']==[]
+
+
+def test_runtime_nonfinite_provider_output_is_rejected(factory,ready):
+    class Executor:
+        def invoke(self,envelope):return {'summary':'Simulated result','detour_minutes':float('inf')}
+    result=request(RuntimeService(factory,executor=Executor()))
+    assert result['status']=='BLOCKED' and result['execution_calls']==1
+    assert result['errors'][-1]['code']=='RUNTIME_INVALID_OUTPUT'
