@@ -83,3 +83,33 @@ Expected: route progress, detour filtering, authorization, deduplication and typ
 Inject unavailable Maps data and define a useful partial response. Inject a successful
 tool response violating the detour limit and explain why transport success is insufficient.
 Task 006 must add actual node/adapter/test references and explicit budgets before completion.
+
+## Task 006 decisions now ready for implementation
+
+Read [the companion design](../../design/006-super-agent-runtime.md) and
+[ADR 006](../../adrs/006-bounded-release-aware-runtime.md). These are implementation instructions,
+not proof that runtime behavior exists.
+
+The first slice selects routing, typed tool use, exact expert invocation and bounded sequential
+planning. It defers parallel swarms, durable human waits and personal memory. A plain Python state
+machine makes budget and authorization transitions inspectable; a framework remains an option
+when persistent joins or human waits justify it. See the design for exact proposed numeric limits.
+
+System-design lesson: immutable identity and live authority solve different problems. Pinning v1
+explains what executed; checking release eligibility again prevents a stale plan from invoking it
+after PAUSE. Neither implies that a remote effect already underway can be undone.
+Canary selection must read rollout authority; the candidate is not another ACTIVE descriptor.
+
+Exercise: a planner emits a tool that was not retrieved, or an endpoint inside tool output.
+Expected: schema/capability validation rejects it before any call. Prompt text cannot mint authority.
+Exercise: retry a request whose process died during a call. Expected: return existing status,
+eventually INTERRUPTED; no automatic effect replay. Durable recovery is a later design decision.
+
+Existing implementation anchors to inspect are current/simulate_route in
+[rollout_domain.py](../../../services/studio_api/rollout_domain.py), authority/eligible in
+[release_domain.py](../../../services/studio_api/release_domain.py), and search in
+[registry.py](../../../services/studio_api/registry.py).
+Existing regression: test_multi_capability_canary_full_and_superseded_rollback_are_atomic in
+[release tests](../../../services/studio_api/tests/test_releases.py).
+New runtime tests in the companion matrix are planned, not executed.
+After implementation add actual node/adapter paths, exact test results and observed deviations.

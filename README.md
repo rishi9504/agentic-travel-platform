@@ -365,3 +365,7 @@ v2 failed smoke at zero, successful simulated canary/full, rollback, revocation 
 PAUSE. Completed demo repeats preserve IDs/history. It performs no cloud deployment
 or customer traffic. If interrupted after deliberate revocation, inspect and PAUSE
 manually. See the [release implementation, recovery and runtime consumption contract](docs/design/005.2-environment-release-rollout-rollback.md#post-implementation-record).
+
+## Next implementation: Super Agent runtime
+
+Task 006 prerequisites are ready: [ordered Codex prompt](codex/006-super-agent-runtime.md), [companion design](docs/design/006-super-agent-runtime.md), and [decision record](docs/adrs/006-bounded-release-aware-runtime.md). Runtime code remains unimplemented. Start with bounded local orchestration, current release authority and fake adapters; live integrations remain separate work.

@@ -128,6 +128,8 @@ Task 005 is complete for offline policy/certification (169 PostgreSQL tests; 149
 
 ## Task 006 — Super Agent Runtime
 
+**READY for implementation, not implemented.** The [design](../design/006-super-agent-runtime.md), [ordered prompt](../../codex/006-super-agent-runtime.md) and [ADR 006](../adrs/006-bounded-release-aware-runtime.md) define exact release consumption, current invocation authority, bounded plans, local adapters, recovery and the required test matrix.
+
 Consume the certified Capability Registry through the provider-neutral search interface. Implement query processing, classification, intent/entity extraction, candidate retrieval, planning, execution, evidence aggregation, result evaluation and response post-processing.
 
 ## Task 007 — Travel Vertical

@@ -12,3 +12,5 @@ Supersede a record explicitly when its choice changes.
 - [Separate lifecycle approval, environment release and exposure](004-release-and-traffic.md) — Implemented local reconciliation and rollout in 005.2; cloud deferred.
 
 - [Immutable environment context and explicit platform selection](005-immutable-environment-context.md) - Implemented control-plane in 005.1; remote enforcement deferred.
+
+- [Bounded orchestration over current release authority](006-bounded-release-aware-runtime.md) — Accepted direction for 006; implementation pending.
