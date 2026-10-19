@@ -34,6 +34,8 @@ packages/
 
 ## Learn while building
 
+**Read everything through Task 005.1 in one place:** [Architecture and design handbook](docs/handbook-through-005.1.md). Includes the integrated explanation, design choices, trade-offs, failure drills and full checkpoint source documents. This is a pinned learning edition; the live task status below includes later work.
+
 Start at the [documentation and learning map](docs/README.md). The [system design chapters](docs/system-design-agent-mapping/README.md) connect each pattern to its problem, benefits, trade-offs, source code, tests and failure exercises. The [learning documentation contract](docs/learning-documentation-contract.md) makes these updates part of task completion. [Decision records](docs/adrs/README.md) and the [discussion ledger](docs/project-context.md) preserve rationale and project continuity.
 
 ## Architecture docs
@@ -363,3 +365,7 @@ v2 failed smoke at zero, successful simulated canary/full, rollback, revocation 
 PAUSE. Completed demo repeats preserve IDs/history. It performs no cloud deployment
 or customer traffic. If interrupted after deliberate revocation, inspect and PAUSE
 manually. See the [release implementation, recovery and runtime consumption contract](docs/design/005.2-environment-release-rollout-rollback.md#post-implementation-record).
+
+## Next implementation: Super Agent runtime
+
+Task 006 prerequisites are ready: [ordered Codex prompt](codex/006-super-agent-runtime.md), [companion design](docs/design/006-super-agent-runtime.md), and [decision record](docs/adrs/006-bounded-release-aware-runtime.md). Runtime code remains unimplemented. Start with bounded local orchestration, current release authority and fake adapters; live integrations remain separate work.

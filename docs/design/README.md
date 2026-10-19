@@ -1,5 +1,7 @@
 # Design Notes Index
 
+For one continuous reading page with the full sources and an integrated explanation, use the [architecture and design handbook through 005.1](../handbook-through-005.1.md). It is a pinned checkpoint edition; this index tracks later work too.
+
 Codex prompts specify **what must be implemented**. Companion design notes explain **why the architecture is shaped that way**, which alternatives were rejected, how failures are handled, and how the decision should evolve at scale.
 
 Beginning with Task 004, every implementation prompt must have one same-numbered companion note:
@@ -19,10 +21,10 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 | 004.1 | [`codex/004.1-evaluation-correctness-and-scale-hardening.md`](../../codex/004.1-evaluation-correctness-and-scale-hardening.md) | [`004.1-evaluation-correctness-and-scale-hardening.md`](004.1-evaluation-correctness-and-scale-hardening.md) | Implemented; distributed gaps closed by 004.2 |
 | 004.2 | [`codex/004.2-evaluation-distributed-correctness-closure.md`](../../codex/004.2-evaluation-distributed-correctness-closure.md) | [`004.2-evaluation-distributed-correctness-closure.md`](004.2-evaluation-distributed-correctness-closure.md) | Implemented; remaining review findings closed by 004.3 |
 | 004.3 | [`codex/004.3-evaluation-closure-verification.md`](../../codex/004.3-evaluation-closure-verification.md) | [`004.3-evaluation-closure-verification.md`](004.3-evaluation-closure-verification.md) | Implemented and locally verified on SQLite/PostgreSQL; frontend and Compose checks passed |
-
 | 005 | [Prompt](../../codex/005-promotion-policies-hidden-certification.md) | [Design](005-promotion-policy-hidden-certification.md) | Done; offline scope, actual results and limits in design record |
 | 005.1 | [Prompt](../../codex/005.1-environment-bindings-platform-compatibility.md) | [Design](005.1-environment-bindings-platform-compatibility.md) | Done; binding control-plane and compatibility locally verified |
 | 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | Done; local release, rollout and rollback verified |
+| 006 | [Prompt](../../codex/006-super-agent-runtime.md) | [Design](006-super-agent-runtime.md) | Ready for implementation; prerequisites authored, runtime not implemented |
 
 | 006 | [Prompt](../../codex/006-super-agent-runtime.md) | [Design](006-super-agent-runtime.md) | In progress; bounded runtime and live release admission |
 

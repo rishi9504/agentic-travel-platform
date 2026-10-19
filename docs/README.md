@@ -3,6 +3,8 @@
 This project is both an application and a system-design learning exercise. Follow one
 decision from its problem, through alternatives, into code and an adversarial test.
 
+**Single-page reading edition:** [Complete architecture and design handbook through 005.1](handbook-through-005.1.md). Read the narrative, then all checkpoint architecture/design/decision/learning sources without leaving the page. The edition is pinned to the 005.1 implementation; current status is separate below.
+
 ## Choose a reading path
 
 | Need | Start here |
@@ -22,9 +24,7 @@ decision from its problem, through alternatives, into code and an adversarial te
 - **Proposed:** a discussion option that needs further design or validation.
 - **Deferred:** deliberately outside the current checkpoint.
 
-At the documentation review baseline `dd0a0da`, Tasks 001–004.3 are recorded implemented;
-005/005.1/005.2 have prompts; runtime 006 and travel 007 remain planned.
-Future implementers must update this paragraph and chapter status labels when behavior changes.
+As of the 2026-10-14 documentation review, Tasks 001–005.1 are implemented within their documented local/control-plane boundaries. Task 005.2 also has a completed local release/rollout slice; runtime 006 and travel 007 remain planned. See the [current task index](../codex/README.md) and implementation records for exact scope and validation. The through-005.1 handbook intentionally excludes that later release slice.
 Do not infer deployment or a live provider integration from a deterministic local test.
 
 ## Study alongside implementation
