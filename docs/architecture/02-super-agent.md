@@ -1,13 +1,14 @@
 # Super Agent — Runtime Plane
 
-**Status:** Target architecture for Task 006; runtime execution is not implemented at this documentation baseline. Learn the pattern choices in chapter 12 of the system design mapping.
+**Status:** Local bounded runtime implemented in Task 006; complete regressions are in progress. Real providers, remote IAM and travel integration remain deferred. Learn the pattern choices in chapter 12.
 
 ```mermaid
 flowchart TB
     U[User Request] --> RP[Request Processing]
     RP --> QC[Query Classification]
     QC --> IE[Intent and Entity Extraction]
-    IE --> CR[Capability Retrieval]
+    IE --> CC[Clarification Check]
+    CC --> CR[Capability Retrieval]
     CR --> P[Planner and Router]
     P --> X[Execution Engine]
     X --> E[Evidence Aggregation]
@@ -22,9 +23,9 @@ It may choose a direct response, direct tool use, a single expert agent, or a mu
 
 Routing must scale through candidate retrieval. The runtime should not place descriptions of every registered agent into one prompt. Instead it retrieves a small candidate set and then applies planning, policy, health, and quality filters.
 
-## Task 006 implementation-ready contract
+## Task 006 local implementation contract
 
-Status: design/prompt ready on 2026-10-19; runtime code is not implemented.
+Implemented locally on 2026-10-19; final regression verification is in progress.
 Read the [complete design](../design/006-super-agent-runtime.md), [prompt](../../codex/006-super-agent-runtime.md)
 and [ADR 006](../adrs/006-bounded-release-aware-runtime.md).
 
@@ -41,3 +42,12 @@ work but cannot undo a remote effect. Real writes and unknown permissions are bl
 The local router shares existing identity/database infrastructure; independently deployed serving
 is future work. Bounded synchronous requests persist safe observations and idempotency; crash
 recovery marks INTERRUPTED without automatic replay. Long-lived durable workflows remain deferred.
+
+
+Actual package: [services/super_agent](../../services/super_agent/). RuntimeService and
+RuntimeAuthority implement the state machine and exact release gates; Contracts registers
+concrete fake schemas and read-only operation policy. Store preserves canonical receipts,
+stable seeds, owner-only results and monotonic terminal state. CallPool bounds physical
+work; an ignoring adapter retains its slot after timeout. The offline harness uses typed
+fixture snapshots and ExecutionResult, without any public serving bypass. Recovery and
+demo commands, tests and precise guarantees are in the [implementation record](../design/006-super-agent-runtime.md#local-implementation-record---2026-10-19).

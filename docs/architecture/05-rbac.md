@@ -242,3 +242,17 @@ eligible ACTIVE PROD descriptors but cannot inspect legacy or revoked history.
 [test_releases.py](../../services/studio_api/tests/test_releases.py) enforce these
 boundaries. PAUSE requires release management but needs no eligible fallback;
 rollback permission never overrides current hard gates.
+
+
+## Runtime consumption and preview (Task 006)
+
+General `runtime.consume` remains separate from authoring and evaluation authority.
+Only SUPER_ADMIN initially gains `runtime.preview` for DEV/UAT/STAGING; both consume and
+preview are required outside PROD, with selected-agent scope checked before planning
+and before invocation. Runtime-only Production consumption does not require Studio read
+permissions. Owner-only receipts do not grant another administrator access to a private
+trace. Aggregate metrics require platform administration and contain no request/user IDs.
+Manifest required_permissions and binding read-only resource/operation scope intersect
+caller authority; a planner, tool output or evaluation grant cannot expand that scope.
+See [runtime authority tests](../../services/studio_api/tests/test_runtime_authority.py)
+and [lifecycle/privacy tests](../../services/studio_api/tests/test_runtime_lifecycle.py).

@@ -1,7 +1,7 @@
 # Decision 12 — Choose Agentic Patterns by the Work They Solve
 
-**Status:** proposed runtime/travel architecture for Tasks 006/007, not implemented at
-this baseline. This chapter preserves the project design-pattern discussion; it does
+**Status:** Task 006 local bounded runtime implemented; final regressions are in
+progress. Real provider/travel integration remains future work. This chapter preserves the project design-pattern discussion; it does
 not claim to summarize or validate every chapter of the referenced book.
 
 ## Begin with one trip request
@@ -74,7 +74,7 @@ a cascade. Include agent generation, retries and escalation cost in the comparis
 
 Read [runtime architecture](../../architecture/02-super-agent.md),
 [travel architecture](../../architecture/03-travel-experience.md) and
-[Task 006](../../../codex/006-super-agent-runtime.md). These are plans, not code links.
+[Task 006](../../../codex/006-super-agent-runtime.md). The implemented runtime links and tests are below.
 
 For the route-stop request, decide which steps are exact computations and which benefit
 from semantic reasoning. Then remove the model entirely: which useful behavior survives?
@@ -82,18 +82,17 @@ Expected: route progress, detour filtering, authorization, deduplication and typ
 
 Inject unavailable Maps data and define a useful partial response. Inject a successful
 tool response violating the detour limit and explain why transport success is insufficient.
-Task 006 must add actual node/adapter/test references and explicit budgets before completion.
+The implementation and bounded failure exercises below connect these patterns to code.
 
-## Task 006 decisions now ready for implementation
+## Task 006 decisions and local implementation
 
 Read [the companion design](../../design/006-super-agent-runtime.md) and
-[ADR 006](../../adrs/006-bounded-release-aware-runtime.md). These are implementation instructions,
-not proof that runtime behavior exists.
+[ADR 006](../../adrs/006-bounded-release-aware-runtime.md). These describe the local implementation and its remaining guarantee boundaries.
 
 The first slice selects routing, typed tool use, exact expert invocation and bounded sequential
 planning. It defers parallel swarms, durable human waits and personal memory. A plain Python state
 machine makes budget and authorization transitions inspectable; a framework remains an option
-when persistent joins or human waits justify it. See the design for exact proposed numeric limits.
+when persistent joins or human waits justify it. See the design for the concrete server limits.
 
 System-design lesson: immutable identity and live authority solve different problems. Pinning v1
 explains what executed; checking release eligibility again prevents a stale plan from invoking it
@@ -111,5 +110,81 @@ Existing implementation anchors to inspect are current/simulate_route in
 [registry.py](../../../services/studio_api/registry.py).
 Existing regression: test_multi_capability_canary_full_and_superseded_rollback_are_atomic in
 [release tests](../../../services/studio_api/tests/test_releases.py).
-New runtime tests in the companion matrix are planned, not executed.
-After implementation add actual node/adapter paths, exact test results and observed deviations.
+Actual runtime tests and observed results are linked in the implementation section below.
+
+
+## Walk through the implemented request
+
+`RuntimeService.run` in [orchestrator.py](../../../services/super_agent/orchestrator.py)
+reserves a canonical request receipt, runs ten named typed/traced nodes, and commits a
+monotonic outcome. `RequestContext`, Node[T], Classification, Plan, Invocation and
+RuntimeOutput are in [contracts.py](../../../services/super_agent/contracts.py).
+`providers.py` implements deterministic fakes behind classifier, extractor, planner,
+executor and evaluator protocols. A node is an explicit state transition, not a requirement
+for a separate LLM call. The runtime result remains LOCAL_SIMULATED.
+
+"Calculate distance" uses a direct read-only dependency under a released agent, while
+"Find a quiet stop" chooses a registry expert. "Find a stop then explain it" passes
+validated structured prior evidence to the next sequential step. Missing route asks
+clarification. The owner can submit a child request, which rechecks current authority;
+it never resumes a stale plan blindly. Four executable plan variants plus a nonexecuting
+human-action hook avoid turning every step into an autonomous agent.
+
+The server bounds candidates to five, steps to four, plans to two, retries to one safe
+retry per logical step, all physical-call reservations to eight, provider call duration
+to ten seconds and request work to sixty seconds. Completed operations are cached and
+not replayed to improve wording. Every classifier/planner/checker/executor call shares
+the same budget. Explicit limits cost occasional partial/failure responses, but make
+latency and failure explainable. `test_runtime_retry_replan_share_total_budget` and
+`test_runtime_completed_steps_are_not_replayed_to_improve_result` enforce that boundary.
+
+## Discovery, admission and the failure window
+
+`RuntimeAuthority` in [authority.py](../../../services/super_agent/authority.py) scopes
+registry discovery before planning and resolves the current primary/candidate using the
+persisted server seed. Each candidate pins exact manifest/intent, rollout generation,
+binding revision/fingerprint, platform digests and permitted resources. A planner can
+only refer to issued handles. `operation_policy.Contracts` validates concrete local
+schemas, typed argument mappings and read-only search scope. Unknown schema, operation,
+permission or adapter cannot become authority by appearing in a tool's text.
+
+Worked failure: retrieve v1, block planning, then PAUSE. The PostgreSQL barrier in
+`test_runtime_revocation_before_dispatch_prevents_invocation` proves zero executor calls.
+Now PAUSE during an admitted call: physical work may finish, but its result and next
+step are rejected. `test_postgres_pause_commits_while_provider_is_inflight` proves that
+SQL locks do not span adapter execution. Pinning explains what was selected; live
+checks explain whether it may still execute. Neither can undo a remote effect.
+
+Exercise: accept one read, reject its evaluation, then revoke its release before replan.
+Expected: final checks against original admitted snapshots remove obsolete evidence,
+even after the provider deadline expires. `test_replan_or_deadline_cannot_return_obsolete_evidence`
+enforces this. `Store.finish` repeats admission and terminal persistence in one governance
+transaction; status-only recovery cannot revive the request or replay its work.
+
+## Backpressure, observability and evolution
+
+`execution.CallPool` retains a slot while an ignoring adapter remains active, even after
+caller timeout. Sixteen call slots and eight request slots bound this process; there is
+no unbounded queue. The public RateLimitCoordinator port is reusable without borrowing
+evaluation execution grants. Cancellation is cooperative, not forced thread termination.
+`test_runtime_ignoring_or_cooperative_adapter_cannot_overflow_pool` tests both behaviors.
+
+RuntimeRun/RuntimeTrace/RuntimeControl preserve bounded outcomes, usage, provenance and
+safe stage codes. Owner-only reads and low-cardinality administrator aggregates avoid
+turning trace IDs into metric labels. Query/entities, credentials, private reasoning and
+hidden evaluation evidence are not logged. Output text is bounded and sensitive patterns
+are redacted. A process crash becomes INTERRUPTED after its deadline; recovery never
+replays adapters. Explicit retention/purge also bounds the idempotency receipt window.
+
+Exercise: return a 25-minute detour under a 15-minute limit. Expected: unsatisfied evidence
+and bounded PARTIAL, rather than success based only on transport status. Run
+`test_runtime_result_constraint_rejects_excess_detour`. Then use
+`offline.OfflineHarness` to evaluate a typed unpublished snapshot: it returns ExecutionResult
+without a serving release, but cannot authorize any public runtime request.
+
+Routing, typed tool use, exact specialist invocation and bounded sequential composition
+are implemented. Durable human waits, parallel swarms, memory, real MCP/LLM transports,
+remote IAM and online evaluation remain deferred. Measure labeled routing recall, p95
+stage/admission latency, capacity denials and interrupted requests before adding semantic
+retrieval, parallel branches, shared quota storage or a durable graph engine. Actual test
+paths and final observed checks are in the [implementation record](../../design/006-super-agent-runtime.md#local-implementation-record---2026-10-19).

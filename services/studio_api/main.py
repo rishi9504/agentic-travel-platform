@@ -19,7 +19,7 @@ from .evaluation_api import create_router as create_evaluation_router
 from .promotion_api import create_router as create_promotion_router
 from .binding_api import create_router as create_binding_router
 from .release_api import create_router as create_release_router
-from .runtime_api import create_router as create_runtime_router
+from .runtime_api import create_router as create_runtime_router, RuntimeBodyLimit
 
 
 class Input(BaseModel):
@@ -86,6 +86,7 @@ def serialize(obj):
 
 def create_app(factory=None, tokens=None, capability_search=None, cors_origins=None, runtime_service=None):
     app = FastAPI(title="Studio API", version="0.4.2")
+    app.add_middleware(RuntimeBodyLimit)
     factory = factory or session_factory()
     capability_search = capability_search or registry.SqlCapabilitySearch()
     # Tokens map to server-configured identities; callers cannot choose a role.

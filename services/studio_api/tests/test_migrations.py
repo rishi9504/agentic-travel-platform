@@ -12,7 +12,7 @@ def test_migration_round_trip_and_model_consistency(factory):
         assert set(inspect(connection).get_table_names()) == {"alembic_version"}
         command.upgrade(config, "head")
         assert set(inspect(connection).get_table_names()) == {
-            "runtime_runs", "runtime_traces",
+            "runtime_runs", "runtime_traces", "runtime_controls",
             "alembic_version", "agents", "agent_versions", "promotion_requests",
             "promotion_decisions", "audit_events",
             "role_assignments", "authorization_bootstrap", "promotion_reviews",

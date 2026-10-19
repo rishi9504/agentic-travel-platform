@@ -23,7 +23,7 @@ ROLE_PERMISSIONS = {
 ALL_PERMISSIONS = set().union(*ROLE_PERMISSIONS.values()) | {
     "promotion.approve", "evaluation.hidden.run", "evaluation.hidden.read",
     "rbac.manage", "policy.override", "rollback.invoke",
-    "registry.publish", "registry.update", "release.manage", "release.cancel",
+    "registry.publish", "registry.update", "release.manage", "release.cancel", "runtime.preview",
     "evaluation.assets.visible.manage", "evaluation.assets.hidden.manage",
     "evaluation.visible.detail.read", "evaluation.hidden.detail.read",
     "evaluation.summary.read", "evaluation.run.cancel", "evaluation.run.recover",

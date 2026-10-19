@@ -24,9 +24,8 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 | 005 | [Prompt](../../codex/005-promotion-policies-hidden-certification.md) | [Design](005-promotion-policy-hidden-certification.md) | Done; offline scope, actual results and limits in design record |
 | 005.1 | [Prompt](../../codex/005.1-environment-bindings-platform-compatibility.md) | [Design](005.1-environment-bindings-platform-compatibility.md) | Done; binding control-plane and compatibility locally verified |
 | 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | Done; local release, rollout and rollback verified |
-| 006 | [Prompt](../../codex/006-super-agent-runtime.md) | [Design](006-super-agent-runtime.md) | Ready for implementation; prerequisites authored, runtime not implemented |
+| 006 | [Prompt](../../codex/006-super-agent-runtime.md) | [Design](006-super-agent-runtime.md) | In progress; bounded release-aware runtime implemented, final verification running |
 
-| 006 | [Prompt](../../codex/006-super-agent-runtime.md) | [Design](006-super-agent-runtime.md) | In progress; bounded runtime and live release admission |
 
 ## Required sections for future design notes
 

@@ -1,6 +1,6 @@
 # ADR 006 — Bounded orchestration over current release authority
 
-Status: Accepted implementation direction for Task 006; runtime implementation pending.
+Status: Accepted and implemented locally; full regression verification in progress.
 Date: 2026-10-19.
 Design: [Task 006](../design/006-super-agent-runtime.md).
 
@@ -55,7 +55,26 @@ do not claim the physical operation was cancelled.
 Existing anchors: [rollout selection](../../services/studio_api/rollout_domain.py),
 [release authority](../../services/studio_api/release_domain.py),
 [registry](../../services/studio_api/registry.py).
-Planned tests: test_runtime_revocation_before_dispatch_prevents_invocation,
-test_runtime_revocation_during_call_rejects_result and
-test_runtime_canary_bucket_is_stable_on_replay.
-Replace planned references with actual source/tests and observed results when 006 completes.
+Enforcing tests in [test_runtime_authority.py](../../services/studio_api/tests/test_runtime_authority.py)
+include test_runtime_revocation_before_dispatch_prevents_invocation and
+ test_runtime_canary_bucket_is_stable_on_replay. The in-flight barrier and original
+snapshot checks are in [test_super_agent.py](../../services/studio_api/tests/test_super_agent.py).
+Canonical replay, interruption recovery, bounded pools and offline isolation are in
+[test_runtime_lifecycle.py](../../services/studio_api/tests/test_runtime_lifecycle.py).
+
+Actual implementation: [RuntimeService](../../services/super_agent/orchestrator.py),
+[RuntimeAuthority](../../services/super_agent/authority.py),
+[bounded execution](../../services/super_agent/execution.py),
+[canonical store/recovery](../../services/super_agent/store.py), and
+[concrete operation contracts](../../services/super_agent/operation_policy.py).
+
+Final result admission and persistence share governance. Request replay returns the same
+logical receipt; completed operations are not repeated on replan. Default request/call
+caps are eight/sixteen, with sixty-second request and ten-second per-call provider budgets.
+A timed-out ignoring adapter retains its physical slot. Final safety SQL may extend wall
+time; cooperative cancellation is not a guarantee that a remote effect stopped.
+
+Run `python -m services.super_agent.recovery` for deadline-based INTERRUPTED status repair,
+never replay. Retention is configurable; `--purge` explicitly deletes expired terminal
+receipts. A durable engine remains preferable once restart-surviving work or human waits
+are real requirements. See the [implementation and final validation record](../design/006-super-agent-runtime.md#local-implementation-record---2026-10-19).

@@ -330,7 +330,7 @@ The current task sequence is:
 005    Promotion policies + hidden certification DONE (offline)
 005.1  Environment bindings + compatibility      DONE (control-plane)
 005.2  Environment release + rollout/rollback    DONE (local)
-006    Super Agent runtime                       planned
+006    Super Agent runtime                       IN PROGRESS (local verification)
 007    First travel vertical / Maps MCP          planned
 ```
 
@@ -366,6 +366,47 @@ PAUSE. Completed demo repeats preserve IDs/history. It performs no cloud deploym
 or customer traffic. If interrupted after deliberate revocation, inspect and PAUSE
 manually. See the [release implementation, recovery and runtime consumption contract](docs/design/005.2-environment-release-rollout-rollback.md#post-implementation-record).
 
-## Next implementation: Super Agent runtime
+## Local Super Agent runtime (Task 006)
 
-Task 006 prerequisites are ready: [ordered Codex prompt](codex/006-super-agent-runtime.md), [companion design](docs/design/006-super-agent-runtime.md), and [decision record](docs/adrs/006-bounded-release-aware-runtime.md). Runtime code remains unimplemented. Start with bounded local orchestration, current release authority and fake adapters; live integrations remain separate work.
+The local bounded runtime is implemented; full verification is in progress. It consumes
+current released capabilities, selects direct response/tool/expert/sequential workflow,
+asks clarification, and returns explicitly LOCAL_SIMULATED typed results. Real provider
+transport, remote IAM, writes, durable human workflows and travel UI remain deferred.
+Read the [design and recovery record](docs/design/006-super-agent-runtime.md#local-implementation-record---2026-10-19),
+[learning walkthrough](docs/system-design-agent-mapping/12-agentic-runtime-travel-patterns/README.md),
+and [ADR 006](docs/adrs/006-bounded-release-aware-runtime.md).
+
+Public endpoints use existing bearer identities and persisted roles:
+
+- POST `/runtime/requests` requires `Idempotency-Key`; exact replay returns the same
+  RUNNING receipt (202) or terminal result (200), changed input returns 409.
+- GET `/runtime/requests/{id}` returns only the current caller's safe result/trace.
+- POST `/runtime/requests/{id}/clarifications` creates an owned child with new complete
+  input and an idempotency key; it rechecks current release authority.
+- GET `/runtime/metrics` exposes bounded administrator aggregates without user/request labels.
+
+A configured AUTHENTICATED_USER can consume PROD. Other environments additionally
+require `runtime.preview` (SUPER_ADMIN initially). Owners/builders/evaluators receive
+no implicit consumption rights. Runtime bodies cannot choose roles, releases, adapters,
+seeds, endpoints or increased budgets. A minimal request body is `{"query":"Hello"}`.
+Route discovery additionally supplies `{"entities":{"route":"local-route"}}`.
+
+After applying migrations and configuring existing authorized fixture identities:
+
+```powershell
+python -m services.super_agent.demo --admin-subject reviewer
+python -m services.super_agent.recovery
+python -m services.super_agent.recovery --purge
+```
+
+The explicit demo creates read-only local DEV release fixtures and demonstrates direct
+tool, expert, workflow, clarification, canary, PAUSE and stale-context rejection. Completed
+demo repeats preserve historical IDs/results and leave the environment PAUSED. It is not
+run at startup and performs no network calls or real customer traffic.
+
+Recovery marks expired RUNNING requests INTERRUPTED without replaying adapter work.
+Retry intentionally with a new key. Retention defaults to 30 days via `RUNTIME_RETENTION_DAYS`
+(1-365); `--purge` deletes up to 100 expired terminal receipts/traces per invocation.
+Idempotency lasts while the receipt is retained. Eight request slots and sixteen physical
+call slots bound the process; a timed-out ignoring adapter occupies its slot until return.
+See the design for cooperative deadline, revocation and interrupted-work limits.

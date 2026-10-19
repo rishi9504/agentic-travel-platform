@@ -20,13 +20,13 @@ trade-offs and known limitations.
 | 005 | DONE — offline promotion policy and certification verified | [Promotion policies and hidden certification](005-promotion-policies-hidden-certification.md) |
 | 005.1 | DONE - binding context and compatibility locally verified | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
 | 005.2 | DONE - local release/rollout/rollback verified | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
-| 006 | IN PROGRESS — prerequisite design and implementation prompt complete | [Super Agent runtime](006-super-agent-runtime.md) |
+| 006 | IN PROGRESS - local runtime implemented; final verification | [Super Agent runtime](006-super-agent-runtime.md) |
 | 007 | PLANNED | First travel vertical and Maps MCP |
 
 ## Next task
 
 Task 005, 005.1 and 005.2 are complete for offline certification, binding context and
-local environment release/rollout/rollback. Next is [Task 006](006-super-agent-runtime.md); its [companion design](../docs/design/006-super-agent-runtime.md) and [ADR 006](../docs/adrs/006-bounded-release-aware-runtime.md) are ready. Runtime implementation remains pending.
+local environment release/rollout/rollback. Next is [Task 006](006-super-agent-runtime.md); its [companion design](../docs/design/006-super-agent-runtime.md) and [ADR 006](../docs/adrs/006-bounded-release-aware-runtime.md) are ready. Local runtime implementation is complete; final regression verification is running.
 Consume current eligible primary/candidate and exact context; honor PAUSE and recheck
 live authority at invocation. Read the [release implementation and runtime contract](../docs/design/005.2-environment-release-rollout-rollback.md#post-implementation-record)
 and [final validation](../docs/design/005.2-environment-release-rollout-rollback.md#final-local-validation).

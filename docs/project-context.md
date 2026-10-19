@@ -142,3 +142,32 @@ Real writes, remote transport, durable human waits and graph-framework adoption 
 006 is READY for implementation, not DONE; no application tests were run for this design edit.
 The visible project discussion and repository ledger informed this preparation; exhaustive
 historical chat coverage is not claimed. The pinned handbook through 005.1 remains unchanged.
+
+
+## Task 006 implementation checkpoint - 2026-10-19
+
+Integrated upstream 8abdc9f/68d225a before closure: those commits supplied the companion
+missing from the initial checkout, plus the through-005.1 handbook. The runtime was
+expanded to match the authoritative receipt, preview, schema, budget, capacity, recovery
+and offline-evaluation requirements. No earlier checkpoint counts establish completion.
+
+Actual package is services/super_agent with typed ports, deterministic providers,
+release-aware admission, bounded sequential composition, concrete local operation
+contracts, a shared physical call pool, canonical request receipts and explicit recovery.
+The existing app exposes owner-only request/read/clarification APIs and administrator
+aggregate metrics. Additive migrations preserve previous governance and runtime history.
+The explicit demo covers tool/expert/workflow/clarification/canary/pause/context drift;
+the offline harness evaluates unpublished typed fixtures without a serving release and
+cannot grant public authority. No startup role/release mutations occur.
+
+Focused final runtime SQLite checks passed 61 with 2 PostgreSQL-only skips; 8 targeted
+PostgreSQL checks passed for replay/recovery/dispatch fencing and schema/plan validation.
+All 24 frontend tests and production build passed. Full final SQLite/PostgreSQL suites
+are running. Exact final results will be recorded in the [006 design](design/006-super-agent-runtime.md#final-validation).
+Task remains IN PROGRESS until complete acceptance and learning verification.
+
+Real provider/MCP calls, remote IAM, distributed capacity, bookings/payments/tickets,
+durable human waits, persistent memory, cloud deployment, Jev, online evaluation and
+travel UI remain future work. Process-local fencing and result rejection do not prove
+that a remote side effect stopped. Interrupted synchronous requests are status-repaired,
+not replayed. See chapter 12 and canonical ADR 006 for failure drills and alternatives.

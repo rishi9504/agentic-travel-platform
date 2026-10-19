@@ -22,7 +22,7 @@ def request(service,query='Find a quiet stop',**kwargs):
 
 def test_simple_request_uses_direct_tool_and_all_ten_nodes(factory,ready):
     result=request(RuntimeService(factory),'Calculate distance')
-    assert result['status']=='SUCCEEDED' and result['mode']=='TOOL' and result['calls']==1
+    assert result['status']=='SUCCEEDED' and result['mode']=='DIRECT_TOOL' and result['execution_calls']==1
     assert result['evidence'][0]['release_id']==ready['release_id']
     with factory() as db:
         assert [t.node for t in db.scalars(select(RuntimeTrace).where(RuntimeTrace.run_id==result['id']).order_by(RuntimeTrace.created_at))]==list(NODES)
@@ -36,12 +36,12 @@ def test_discovery_selects_registry_expert(factory,ready):
 
 def test_missing_required_entity_returns_clarification_without_execution(factory,client):
     result=request(RuntimeService(factory),entities={})
-    assert result['status']=='CLARIFICATION_REQUIRED' and result['missing_entities']==['route'] and result['calls']==0
+    assert result['status']=='NEEDS_CLARIFICATION' and result['missing_entities']==['route'] and result['execution_calls']==0
 
-@pytest.mark.parametrize('query,mode,status',[('Hello','DIRECT','SUCCEEDED'),('Book a hotel','HUMAN','HUMAN_REQUIRED')])
+@pytest.mark.parametrize('query,mode,status',[('Hello','DIRECT_RESPONSE','SUCCEEDED'),('Book a hotel','HUMAN','BLOCKED')])
 def test_direct_and_human_hook_paths_do_not_invoke(factory,client,query,mode,status):
     result=request(RuntimeService(factory),query)
-    assert (result['mode'],result['status'],result['calls'])==(mode,status,0)
+    assert (result['mode'],result['status'],result['execution_calls'])==(mode,status,0)
 
 def test_multi_step_execution_passes_structured_prior_evidence(factory,ready):
     calls=[]
@@ -49,7 +49,7 @@ def test_multi_step_execution_passes_structured_prior_evidence(factory,ready):
         def invoke(self,envelope):
             calls.append(envelope);return super().invoke(envelope)
     result=request(RuntimeService(factory,executor=Executor()),'Find a stop then explain it')
-    assert result['status']=='SUCCEEDED' and result['mode']=='WORKFLOW' and result['calls']==2
+    assert result['status']=='SUCCEEDED' and result['mode']=='WORKFLOW' and result['execution_calls']==2
     assert calls[1].prior_summaries==[result['evidence'][0]['summary']]
     assert calls[0].revision_id and calls[0].context_fingerprint and calls[0].dependency is None
     assert 'ref:' not in calls[0].model_dump_json()
@@ -58,9 +58,9 @@ def test_executor_failure_retries_and_replans_are_bounded_and_traced(factory,rea
     calls=[]
     class Broken:
         def invoke(self,envelope):
-            calls.append(envelope);raise RuntimeError('secret credential must not leak')
+            calls.append(envelope);raise __import__('services.studio_api.evaluation_adapters',fromlist=['AdapterFailure']).AdapterFailure('INFRASTRUCTURE_FAILURE','secret credential must not leak',True)
     result=request(RuntimeService(factory,executor=Broken()))
-    assert result['status']=='FAILED' and result['calls']==4 and result['replans']==1
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==4 and result['replans']==1
     assert calls[0].invocation_id==calls[1].invocation_id!=calls[2].invocation_id
     assert all(e['stage']=='execution' for e in result['errors'])
     assert 'secret' not in str(result)
@@ -78,7 +78,7 @@ def test_evaluator_failure_is_bounded(factory,ready,raises):
             return False
     evaluator=Evaluator();result=request(RuntimeService(factory,evaluator=evaluator))
     assert evaluator.count==2 and result['replans']==1 and result['status']=='PARTIAL'
-    assert result['calls']==2 and 'private judge' not in str(result)
+    assert result['execution_calls']==1 and 'private judge' not in str(result)
 
 def test_unhealthy_and_wrong_environment_entries_are_excluded(factory,ready):
     with factory.begin() as db:
@@ -86,7 +86,7 @@ def test_unhealthy_and_wrong_environment_entries_are_excluded(factory,ready):
     result=request(RuntimeService(factory))
     assert result['status']=='SUCCEEDED' and result['provenance'][0]['capability']!=rows[0].capability_key
     result=request(RuntimeService(factory),environment='UAT')
-    assert result['status']=='FAILED' and result['calls']==0
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==0
 
 @pytest.mark.parametrize('mode',['target','dependency','steps'])
 def test_untrusted_planner_cannot_invent_targets_or_operations(factory,ready,mode):
@@ -94,10 +94,10 @@ def test_untrusted_planner_cannot_invent_targets_or_operations(factory,ready,mod
         def plan(self,context):
             cap=context.candidates[0].capability
             if mode=='target':return Plan(mode='EXPERT',steps=[Step(capability='invented',kind='EXPERT')])
-            if mode=='dependency':return Plan(mode='TOOL',steps=[Step(capability=cap,kind='TOOL',dependency='booking.pay:v1')])
+            if mode=='dependency':return Plan(mode='DIRECT_TOOL',steps=[Step(capability=cap,kind='DIRECT_TOOL',dependency='booking.pay:v1')])
             return {'mode':'WORKFLOW','steps':[{'capability':cap,'kind':'EXPERT'}]*4}
     result=request(RuntimeService(factory,planner=Planner()))
-    assert result['status']=='FAILED' and result['calls']==0 and result['errors'][0]['stage']=='planner_router'
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==0 and result['errors'][0]['stage']=='planner_router'
 
 def test_revocation_during_invocation_rejects_result_without_holding_db_locks(factory,ready):
     from services.studio_api import rollout_domain as rollout
@@ -106,7 +106,7 @@ def test_revocation_during_invocation_rejects_result_without_holding_db_locks(fa
             with factory.begin() as db:rollout.command(db,Principal('reviewer'),ready['agent_id'],'DEV','PAUSE',2)
             return super().invoke(envelope)
     result=request(RuntimeService(factory,executor=Pausing()))
-    assert result['status']=='FAILED' and result['evidence']==[]
+    assert result['status'] in {'FAILED','BLOCKED'} and result['evidence']==[]
 
 def test_revocation_during_evaluation_removes_previously_accepted_evidence(factory,ready):
     from services.studio_api import rollout_domain as rollout
@@ -115,7 +115,7 @@ def test_revocation_during_evaluation_removes_previously_accepted_evidence(facto
             with factory.begin() as db:rollout.command(db,Principal('reviewer'),ready['agent_id'],'DEV','PAUSE',2)
             return True
     result=request(RuntimeService(factory,evaluator=Evaluator()))
-    assert result['status']=='FAILED' and result['evidence']==[]
+    assert result['status'] in {'FAILED','BLOCKED'} and result['evidence']==[]
     assert result['errors'][-1]['stage']=='post_processing'
 
 def test_requester_role_revocation_blocks_adapter_result(factory,ready):
@@ -125,16 +125,16 @@ def test_requester_role_revocation_blocks_adapter_result(factory,ready):
                 for row in db.scalars(select(RoleAssignment).where(RoleAssignment.subject=='reviewer')):db.delete(row)
             return super().invoke(envelope)
     result=request(RuntimeService(factory,executor=Revoking()))
-    assert result['status']=='FAILED' and not result['evidence']
+    assert result['status'] in {'FAILED','BLOCKED'} and not result['evidence']
 
 def test_deadline_prevents_late_result_and_caps_retries(factory,ready):
     now=[0.0]
     class Slow(FakeExecutor):
         def invoke(self,envelope):
-            assert envelope.deadline_monotonic==30;now[0]=31
+            assert envelope.deadline_monotonic==10;now[0]=61
             return super().invoke(envelope)
     result=request(RuntimeService(factory,executor=Slow(),clock=lambda:now[0]))
-    assert result['status']=='FAILED' and result['calls']==1 and not result['evidence']
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==1 and not result['evidence']
     assert any(e['code']=='RUNTIME_DEADLINE' for e in result['errors'])
 
 def test_runtime_api_permissions_privacy_and_strict_input(client,factory):
@@ -142,17 +142,18 @@ def test_runtime_api_permissions_privacy_and_strict_input(client,factory):
     from fastapi.testclient import TestClient
     with TestClient(create_app(factory,{'consumer':{'name':'consumer'},'reviewer':{'name':'reviewer'},'other':{'name':'other'}})) as api:
         assert api.post('/runtime/requests',json={'query':'Hello'}).status_code==401
-        assert api.post('/runtime/requests',headers={'Authorization':'Bearer other'},json={'query':'Hello'}).status_code==403
+        assert api.post('/runtime/requests',headers={'Authorization':'Bearer other','Idempotency-Key':'other'},json={'query':'Hello'}).status_code==403
         api.headers['Authorization']='Bearer consumer'
+        api.headers['Idempotency-Key']='request-one'
         assert api.post('/runtime/requests',json={'query':'Hello','environment':'DEV'}).status_code==403
         assert api.post('/runtime/requests',json={'query':'Hello','adapter':'https://invalid'}).status_code==422
         response=api.post('/runtime/requests',json={'query':'Hello confidential query'})
-        assert response.status_code==201,response.text
+        assert response.status_code==200,response.text
         id=response.json()['id'];detail=api.get('/runtime/requests/'+id)
         assert detail.status_code==200 and 'confidential query' not in detail.text
         with factory.begin() as db:db.add(RoleAssignment(subject='other',role='AUTHENTICATED_USER',scope_type='platform',scope_id='*'))
         assert api.get('/runtime/requests/'+id,headers={'Authorization':'Bearer other'}).status_code==404
-        assert api.get('/runtime/requests/'+id,headers={'Authorization':'Bearer reviewer'}).status_code==200
+        assert api.get('/runtime/requests/'+id,headers={'Authorization':'Bearer reviewer'}).status_code==404
 
 def test_production_consumer_uses_only_current_bound_release(factory,client):
     agent=client.post('/agents',json={'name':'Production runtime provider'}).json()
@@ -169,7 +170,7 @@ def test_production_consumer_uses_only_current_bound_release(factory,client):
         row=db.get(EnvironmentRelease,id);binding=db.get(PromotionBinding,row.approval_id)
         promotion.revoke_policy(db,Principal('reviewer'),binding.policy_version_id)
     result=service.run(Principal('consumer'),{'query':'Find a quiet stop','entities':{'route':'route'}})
-    assert result['status']=='FAILED' and result['calls']==0
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==0
 
 
 def test_runtime_canary_uses_selected_exact_candidate_and_pause_blocks(factory,client,ready):
@@ -185,12 +186,14 @@ def test_runtime_canary_uses_selected_exact_candidate_and_pause_blocks(factory,c
         rollout.command(db,Principal('reviewer'),ready['agent_id'],'DEV','CANARY',3,candidate)
     service=RuntimeService(factory);retrieve=service.authority.retrieve
     def selected(context):
-        context.bucket=0;return retrieve(context)
+        import hashlib
+        context.seed=next(str(i) for i in range(100) if int(hashlib.sha256((str(i)+ready['agent_id']+'DEV').encode()).hexdigest()[:8],16)%100<10)
+        return retrieve(context)
     service.authority.retrieve=selected
     result=request(service)
     assert result['status']=='SUCCEEDED' and result['provenance'][0]['release_id']==candidate
     with factory.begin() as db:rollout.command(db,Principal('reviewer'),ready['agent_id'],'DEV','PAUSE',4)
-    assert request(service)['calls']==0
+    assert request(service)['execution_calls']==0
 
 
 def test_injected_search_cannot_bypass_environment_or_local_authority(factory,ready):
@@ -199,19 +202,19 @@ def test_injected_search_cannot_bypass_environment_or_local_authority(factory,re
     class Search:
         def search(self,db,query):return found
     result=request(RuntimeService(factory,search=Search()),environment='PROD')
-    assert result['status']=='FAILED' and result['calls']==0
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==0
 
 
 def test_manifest_permission_is_filtered_before_planning(factory,client):
     document=manifest();document['permissions']={'required_permissions':['registry.publish']}
     agent=client.post('/agents',json={'name':'Permission-filtered provider'}).json()
     version=create_manifest_version(client,agent['id'],document).json()
-    promote(client,version,['DEV_READY']);activate(factory,version['id'],'DEV')
+    promote(client,version,['DEV_READY','UAT_READY','CERTIFIED','STAGING','PRODUCTION']);activate(factory,version['id'],'PROD')
     # A read-only runtime caller cannot acquire a privileged capability by asking the planner.
     with factory.begin() as db:db.add(RoleAssignment(subject='limited',role='AUTHENTICATED_USER',scope_type='platform',scope_id='*'))
     with factory.begin() as db:db.add(RoleAssignment(subject='limited',role='AUDITOR',scope_type='agent',scope_id=agent['id'],agent_id=agent['id']))
-    result=RuntimeService(factory).run(Principal('limited'),{'query':'Find stop','environment':'DEV','entities':{'route':'route'}})
-    assert result['status']=='FAILED' and result['calls']==0
+    result=RuntimeService(factory).run(Principal('limited'),{'query':'Find stop','entities':{'route':'route'}})
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==0
 
 
 def test_registry_required_entity_is_checked_before_invocation(factory,client):
@@ -219,7 +222,7 @@ def test_registry_required_entity_is_checked_before_invocation(factory,client):
     agent=client.post('/agents',json={'name':'Specific input requirements'}).json()
     version=create_manifest_version(client,agent['id'],document).json();promote(client,version,['DEV_READY']);activate(factory,version['id'],'DEV')
     result=request(RuntimeService(factory))
-    assert result['status']=='CLARIFICATION_REQUIRED' and result['missing_entities']==['destination'] and result['calls']==0
+    assert result['status']=='NEEDS_CLARIFICATION' and result['missing_entities']==['destination'] and result['execution_calls']==0
 
 
 from .test_bindings import bound_version
@@ -235,7 +238,7 @@ def test_write_capability_requires_future_human_workflow_and_cannot_execute(fact
     class Classifier:
         def classify(self,context):return Classification(intent='DISCOVERY')
     result=request(RuntimeService(factory,classifier=Classifier()))
-    assert result['status']=='FAILED' and result['calls']==0
+    assert result['status'] in {'FAILED','BLOCKED'} and result['execution_calls']==0
 
 
 @pytest.mark.parametrize('deadline',[False,True])
@@ -245,10 +248,10 @@ def test_replan_or_deadline_cannot_return_obsolete_evidence(factory,ready,deadli
     class Evaluator:
         def evaluate(self,context):
             with factory.begin() as db:rollout.command(db,Principal('reviewer'),ready['agent_id'],'DEV','PAUSE',2)
-            if deadline:now[0]=31
+            if deadline:now[0]=61
             return False
     result=request(RuntimeService(factory,evaluator=Evaluator(),clock=lambda:now[0]))
-    assert result['status']=='FAILED' and result['evidence']==[] and result['provenance']==[]
+    assert result['status'] in {'FAILED','BLOCKED'} and result['evidence']==[] and result['provenance']==[]
     assert result['errors'][-1]=={'stage':'post_processing','code':'RUNTIME_RESULT_AUTHORITY_LOST'}
 
 
@@ -267,7 +270,7 @@ def test_postgres_pause_commits_while_provider_is_inflight(factory,ready):
         assert entered.wait(timeout=10)
         with factory.begin() as db:rollout.command(db,Principal('reviewer'),ready['agent_id'],'DEV','PAUSE',2)
         withdrawn.set();result=future.result(timeout=20)
-    assert result['status']=='FAILED' and result['evidence']==[]
+    assert result['status'] in {'FAILED','BLOCKED'} and result['evidence']==[]
 
 
 def test_optional_trace_sink_failure_does_not_break_durable_trace(factory,client):

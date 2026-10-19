@@ -75,6 +75,15 @@
       "query",
       "environment",
       "entities"
+    ],
+    "RuntimeOutput": [
+      "id",
+      "status",
+      "answer",
+      "evidence",
+      "provenance",
+      "calls",
+      "usage_tokens"
     ]
   },
   "paths": {
@@ -280,6 +289,12 @@
       "post"
     ],
     "/runtime/requests/{id}": [
+      "get"
+    ],
+    "/runtime/requests/{id}/clarifications": [
+      "post"
+    ],
+    "/runtime/metrics": [
       "get"
     ]
   }

@@ -317,3 +317,162 @@ were discovered during checkpoint push and integrated before task closure. The i
 local skeleton and focused tests are checkpoint evidence only; request idempotency,
 recovery, concrete contracts, shared limits and offline harness are being extended to
 match this authoritative design. No DONE or full acceptance claim is made.
+
+
+## Local implementation record - 2026-10-19
+
+The bounded vertical slice now lives in [services/super_agent](../../services/super_agent/).
+`orchestrator.RuntimeService` runs the ten named nodes; `contracts` defines strict
+RequestContext, Node[T], Classification, Plan, Step, Invocation, Observation and
+RuntimeOutput. `providers` contains trusted deterministic fakes. Compatibility imports
+in studio_api preserve the earlier checkpoint import path; there is one implementation.
+`runtime_api.create_router` is the thin existing-app transport. No second identity store
+or migration root was introduced. No LangGraph or live provider dependency was added.
+
+### Lifecycle and exact serving authority
+
+POST requests require Idempotency-Key. `store.Store.reserve` serializes a canonical
+body hash with unique actor/operation/key, commits a RuntimeRun and RuntimeControl,
+and persists a server seed. Exact RUNNING replays return 202; terminal replays return
+200 without executing again; conflicting canonical bodies return 409. GET is strictly
+owner-only, including against another administrator. Current consume/preview and selected
+agent scope are rechecked on stored result reads. Clarifications are owned child requests
+with complete strict new input, their own keys and fresh authority; old plans are not resumed.
+Payloads are capped at 32 KiB before parsing, with bounded text/entities and unknown fields
+rejected. Clients cannot select actor, seed, release, adapter, endpoint or server limits.
+
+`authority.RuntimeAuthority.retrieve` passes a five-candidate scoped CapabilitySearchQuery,
+then loads real descriptors and checks authorization before the planner sees candidates.
+The existing SQL scan ceiling remains 500. `candidate` derives a SHA-256 bucket from the
+persisted seed plus agent/environment and calls the existing rollout selector. INTERNAL
+never exposes the candidate; invalid allocated canary is no-route, without primary fallback.
+Candidate pins manifest/intent digests, exact artifact and release, rollout revision/generation,
+binding revision/fingerprint, platform IDs/digests and logical contracts/resource scopes.
+`check_in_transaction` compares the whole pinned route; rollback to even the same artifact
+changes generation and blocks the old plan. Replans use the same candidate snapshots and
+cannot silently repin after drift or evade revocation.
+
+Outside PROD, runtime.consume plus explicit runtime.preview is required; only SUPER_ADMIN
+initially receives preview. Scoped consumption is checked on each actual agent. `operation_policy.Contracts`
+is the trusted concrete local input/output schema registry and fake operation allowlist.
+Unsupported schemas/providers/dependencies or permission declarations fail closed. The
+existing exact future-policy placeholder is tolerated only as an empty legacy entitlement;
+required_permissions is an explicit list of known current caller permissions. Every binding
+must allow read-only search. Invocation includes permitted resource scopes, stable per-step
+identity, actor, exact context and deadline/cancellation; physical endpoints, credential
+references and raw certification evidence never reach the planner/executor.
+
+### Bounded calls, validation and acceptance
+
+Limits defaults are 60 seconds, 5 candidates, 4 steps, 1 replan, 1 classified safe retry,
+8 total physical-call reservations and a 10-second per-call cap bounded by remaining time.
+Configuration can only lower those values. Classification, extraction, planning, checking
+and each executor/authentication retry reserve the same global budget. Deterministic fake
+usage reserves two tokens per physical-call attempt and zero monetary cost; no real provider
+billing assertion is made. Denied capacity may conservatively consume a budget reservation.
+The shared public RateLimitCoordinator port can be injected; its reservation stays active
+until the physical worker returns, including after caller timeout. No evaluation grant or
+private worker method is imported. Fake execution needs no credentials; real credential
+transport/refresh remains unregistered work rather than a second token-refresh subsystem.
+
+`execution.CallPool` bounds the process to 16 submitted/running calls with nonblocking
+semaphores; a separate process-wide semaphore permits eight executing requests. There is
+no unbounded pending work queue. Exact receipt reads do not consume execution slots.
+An ignoring adapter retains its physical slot until return; timeout signals cancellation,
+rejects its result and cannot create unlimited replacement threads. These are process-local,
+not cluster-wide admission guarantees. Threads cannot be forcibly killed; a permanently
+ignoring adapter can occupy its slot until process termination.
+
+Plans must use server-issued candidate handles. All step IDs, acyclic ordered prerequisites,
+input mappings and concrete argument schemas are validated before any executable step.
+Only DIRECT_RESPONSE, DIRECT_TOOL, EXPERT and sequential WORKFLOW execute; HUMAN is a
+nonexecuting action-required hook with BLOCKED outcome. Outputs remain data, not authority.
+Concrete result checks reject malformed outputs and mark missing/excess detour evidence
+unsatisfied. Optional checker failure has a bounded second pass. Completed logical operations
+are cached by exact handle/kind/dependency/arguments and never replayed merely to improve wording.
+A retry preserves invocation identity. Only explicitly transient safe read failures retry;
+authorization/schema failures and uncertain effect outcomes do not.
+
+Governance precedes version/request/agent/run/assignment/capability/descriptor authority
+reads, then runtime control writes. No SQL transaction spans provider work. Authority is
+checked before each physical execution, after return and for every accepted evidence snapshot
+at final processing. `Store.finish` repeats final evidence admission and terminal write in
+one governance transaction, closing the acceptance/commit gap. Lost authority removes evidence
+and provenance and returns BLOCKED. These final deterministic checks run even after provider
+deadline exhaustion; they can extend wall time beyond the cooperative provider budget.
+A call admitted immediately before revocation may finish physically; no remote stop is claimed.
+
+### Persistence, privacy, recovery and operations
+
+Additive migrations `006_runtime` and `006_runtime_lifecycle` create RuntimeRun, RuntimeTrace
+and RuntimeControl. Older checkpoint RUNNING rows without controls become INTERRUPTED at
+upgrade; existing trace and outcome history is preserved without inventing a receipt or replay.
+Fresh/base round-trip and populated checkpoint/legacy upgrades are tested. Terminal status
+is monotonic; expiry repair and late final writes cannot revive interrupted work.
+
+Persist bounded structured decisions, counts, safe allowlisted error categories, provenance
+and sanitized local result summaries. Raw query/entities, raw provider exception messages,
+secrets, hidden evaluation data and private reasoning are not logged. Obvious secret/reference
+patterns in provider text are redacted before result persistence. This is defense in depth
+for fake local output, not a universal detector for arbitrary sensitive real provider content.
+`/runtime/metrics` is administrator-only and exposes an allowlisted bounded observation window
+of outcomes, budget/no-route/authority counts and mean stage latency, without request/user IDs
+as labels. Optional trace sink failure does not disable durable SQL traces.
+
+Run `python -m services.super_agent.recovery` to mark up to 100 expired requests INTERRUPTED.
+It repairs status only, never replays work. GET and exact replay also repair an expired request.
+Retry intentionally with a new key. `--purge` additionally deletes up to 100 expired terminal
+requests/traces/receipts; default retention is 30 days via RUNTIME_RETENTION_DAYS (1-365).
+RUNNING rows are not purged. Idempotency guarantees last for the retained receipt window;
+a purged key can represent a new request. Child lineage is a historical ID, so purging a
+parent does not block independent child retention. Review traces before purging evidence.
+
+`python -m services.super_agent.demo --admin-subject reviewer` explicitly creates local
+read-only DEV release fixtures using existing release helpers; it grants no startup roles.
+It demonstrates direct tool, expert, sequential workflow, clarification, selected canary,
+PAUSE/no-route and binding-generation rejection, then leaves the environment PAUSED.
+Completed demo repeats return the same historical IDs/results without reexecuting it.
+Existing appropriately authorized local fixture identities must be configured first.
+
+`offline.OfflineHarness` consumes exact typed fixture manifests and node/provider contracts,
+returns the existing ExecutionResult shape, and requires no serving release for an unpublished
+candidate. There is no public evaluation-mode flag or grant import. Offline authority never
+authorizes `/runtime/requests`. Its fake outputs do not establish production certification.
+
+### Actual tests, failure drill and remaining boundaries
+
+[Runtime orchestration tests](../../services/studio_api/tests/test_super_agent.py) cover ten
+nodes, direct tool/expert/workflow, clarification, retry/checker bounds, safe errors, current
+Production release, late pause/role changes, original evidence snapshots and telemetry isolation.
+[Lifecycle tests](../../services/studio_api/tests/test_runtime_lifecycle.py) cover canonical
+concurrent replay, owned clarification children, interruption/late-write fencing, explicit
+preview, no completed-step replay, cooperative/ignoring adapters, capacity, detour constraints,
+privacy/retention, offline isolation, strict transport and populated migration recovery.
+[Authority tests](../../services/studio_api/tests/test_runtime_authority.py) cover stable canary,
+invalid candidate/no fallback, scope filtering before planning, concrete schemas, binding/
+rollback/deprecation/attestation/role drift, current policy/certificate expiry/revocation,
+physical authentication-retry admission and the repeatable demo.
+
+Exact failure drills: `test_runtime_revocation_before_dispatch_prevents_invocation` and
+`test_postgres_pause_commits_while_provider_is_inflight` force PostgreSQL barrier orders.
+Before-dispatch PAUSE gives zero executor calls; an already admitted call may finish but
+its result cannot be accepted. `test_replan_or_deadline_cannot_return_obsolete_evidence`
+retains original snapshots so a replan or timeout cannot return revoked earlier evidence.
+`test_runtime_exact_replay_does_not_execute_twice` proves one logical reservation and
+`test_runtime_expired_final_write_cannot_revive_interrupted_request` proves monotonic recovery.
+
+The accepted design was kept: explicit typed Python composition rather than an autonomous
+loop/framework, exact snapshots plus current checks, fake local providers, sequential steps,
+owner-scoped receipts and no durable execution replay. Compared with the first local
+checkpoint, budgets, scope, response statuses, schema validation, recovery and backpressure
+were expanded to match upstream 68d225a; those early counts are not final acceptance evidence.
+No real provider calls, MCP transport, tenant IAM, distributed quotas, external trace export,
+bookings/payments/tickets, persistent memory, cloud rollout, Jev or online evaluation is claimed.
+Measure candidate recall, p95 stage/admission latency, capacity denials and interrupted requests
+before adding semantic retrieval, parallel branches, shared quota storage or a durable engine.
+
+## Final validation
+
+Pending complete final SQLite/PostgreSQL suites and frontend checks. Earlier interrupted
+full runs collected the superseded schema and are not reported as passing. Focused results
+are checkpoint evidence only; task remains IN PROGRESS until final closure.

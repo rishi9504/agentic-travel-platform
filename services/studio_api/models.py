@@ -404,4 +404,4 @@ from . import binding_models  # noqa: E402,F401
 
 from . import release_models  # noqa: E402,F401
 
-from .runtime_models import RuntimeRun, RuntimeTrace  # noqa: E402,F401
+from .runtime_models import RuntimeRun, RuntimeTrace, RuntimeControl  # noqa: E402,F401
