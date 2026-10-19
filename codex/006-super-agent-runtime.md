@@ -1,6 +1,6 @@
 # Codex Task 006 — Bounded, Release-Aware Super Agent Runtime
 
-Status: IN PROGRESS - implementation reconciled with the 2026-10-19 prerequisite design.
+Status: DONE - bounded local runtime verified 2026-10-19.
 Companion: [006 design](../docs/design/006-super-agent-runtime.md).
 Prerequisites: 005, 005.1 and 005.2 DONE. Do not run deprecated 003-super-agent-skeleton.
 
@@ -122,4 +122,17 @@ must be raised explicitly; routine local implementation choices should proceed a
 
 Report delivered behavior, concrete source/test references, observed checks, recovery command,
 remaining limits and the next justified task. Do not equate LOCAL_SIMULATED releases or calls
-with verified production traffic. READY describes this prompt; runtime code is still unimplemented.
+with verified production traffic. The local runtime is implemented and verified; LOCAL_SIMULATED remains explicit.
+
+
+## Completion - 2026-10-19
+
+Implemented the full ordered local slice in services/super_agent: canonical idempotency,
+owner-only reads/clarification, exact current release admission, concrete read-only schemas,
+bounded shared calls, safe traces/metrics, interruption recovery, offline harness and repeatable
+demos. Final implementation CI passed 307 PostgreSQL tests, 273 SQLite tests / 34 skips,
+all 24 frontend tests, production build, migrations/drift and Compose. Local full/focused
+runs and exact counts are in the [validation record](../docs/design/006-super-agent-runtime.md#final-validation).
+Chapter 12, canonical ADR 006, architecture, indexes and project ledger are synchronized.
+Recovery: `python -m services.super_agent.recovery`; no work is replayed.
+Next is Task 007 design/implementation; paid/live integrations require their own decisions.

@@ -13,4 +13,4 @@ Supersede a record explicitly when its choice changes.
 
 - [Immutable environment context and explicit platform selection](005-immutable-environment-context.md) - Implemented control-plane in 005.1; remote enforcement deferred.
 
-- [Bounded orchestration over current release authority](006-bounded-release-aware-runtime.md) — Implemented local bounded runtime in 006; final verification in progress.
+- [Bounded orchestration over current release authority](006-bounded-release-aware-runtime.md) — Implemented local bounded runtime in 006; local/CI verification complete.

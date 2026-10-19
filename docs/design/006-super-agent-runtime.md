@@ -1,9 +1,9 @@
 # Task 006 Design — Bounded, Release-Aware Super Agent Runtime
 
-Status: IN PROGRESS - implementing the full prerequisite design.
+Status: DONE - bounded local runtime verified 2026-10-19.
 Companion: [Codex prompt](../../codex/006-super-agent-runtime.md).
 Reviewed against implementation baseline `8abdc9f`, including completed 005.2.
-No runtime implementation or new passing test results are claimed.
+The prerequisite design below is preserved; actual implementation and observed validation follow.
 
 ## Problem and boundary
 
@@ -304,10 +304,9 @@ Introduce semantic retrieval for measured recall gaps; parallel read-only branch
 independent-call latency; durable orchestration for requests that must survive restarts/wait for
 people; shared quota coordination before multi-process provider capacity claims.
 
-Post-implementation record: pending. Replace proposed module/test references with actual symbols,
-record schema/API and locking deviations, observed validation, recovery commands and limitations.
-Update [chapter 12](../system-design-agent-mapping/12-agentic-runtime-travel-patterns/README.md)
-and [ADR 006](../adrs/006-bounded-release-aware-runtime.md). Task remains READY until implemented.
+The completed implementation record and final validation below replace the planned
+module/test references with actual code and observed outcomes. Chapter 12 and ADR 006
+are updated alongside the task.
 
 
 ## Implementation reconciliation - 2026-10-19
@@ -475,6 +474,33 @@ before adding semantic retrieval, parallel branches, shared quota storage or a d
 
 ## Final validation
 
-Pending complete final SQLite/PostgreSQL suites and frontend checks. Earlier interrupted
-full runs collected the superseded schema and are not reported as passing. Focused results
-are checkpoint evidence only; task remains IN PROGRESS until final closure.
+Verified on 2026-10-19. Final implementation commit `e8cb1d7` passed all jobs in
+[GitHub CI](https://github.com/rishi9504/agentic-travel-platform/actions/runs/39204384866):
+
+- Full SQLite: 273 passed, 34 PostgreSQL-only skips (210.63s).
+- Full PostgreSQL: 307 passed (313.77s).
+- Alembic upgrade and model drift: passed; no new upgrade operations detected.
+- Frontend: all 24 tests passed; TypeScript/Vite production build passed.
+- Compose configuration validation passed.
+
+Local verification also passed:
+
+- Full SQLite collection before the final two guards: 271 passed, 34 skips (772.42s).
+- Full PostgreSQL collection before the final two guards: 305 passed (1532.87s).
+- Final caller-authorization runtime matrix on PostgreSQL: 68 passed (624.68s).
+- Final caller-authorization SQLite checks: 6 passed (21.10s).
+- Nonfinite-output/constraint checks: SQLite 2 passed (7.53s); PostgreSQL 1 passed (6.40s).
+- Runtime/migration focused SQLite: 61 passed, 2 PostgreSQL-only skips (135.86s), before
+  the last lifecycle additions; targeted PostgreSQL lifecycle/barrier checks: 8 passed.
+- Fresh/base round-trip, populated checkpoint and legacy history upgrades, model drift,
+  owner privacy, dispatch/in-flight barriers and repeatable demo are covered in the suites.
+- `git diff --check`, `docker compose config --quiet`, source compile checks, relative
+  documentation links and recovery/demo CLI entry-point checks passed.
+
+The final full CI collection contains 307 tests, including both last guards; earlier
+local counts are individual observed runs, not a claim that their collection included
+later additions. Earlier superseded full runs were deliberately interrupted after the
+upstream schema reconciliation and are not reported as passed. Existing Starlette/httpx
+and local AnyIO deprecation warnings remain; no blocked checks or test failures remain.
+Task 006 is DONE for its documented LOCAL_SIMULATED boundary. Real provider transport,
+remote IAM, writes, durable orchestration and travel integration remain separate work.

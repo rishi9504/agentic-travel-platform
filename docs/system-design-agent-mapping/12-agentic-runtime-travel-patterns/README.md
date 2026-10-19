@@ -1,7 +1,6 @@
 # Decision 12 — Choose Agentic Patterns by the Work They Solve
 
-**Status:** Task 006 local bounded runtime implemented; final regressions are in
-progress. Real provider/travel integration remains future work. This chapter preserves the project design-pattern discussion; it does
+**Status:** Task 006 local bounded runtime implemented; final regressions passed. Real provider/travel integration remains future work. This chapter preserves the project design-pattern discussion; it does
 not claim to summarize or validate every chapter of the referenced book.
 
 ## Begin with one trip request
@@ -188,3 +187,13 @@ remote IAM and online evaluation remain deferred. Measure labeled routing recall
 stage/admission latency, capacity denials and interrupted requests before adding semantic
 retrieval, parallel branches, shared quota storage or a durable graph engine. Actual test
 paths and final observed checks are in the [implementation record](../../design/006-super-agent-runtime.md#local-implementation-record---2026-10-19).
+
+
+## Observed verification - 2026-10-19
+
+Final implementation CI passed 307 PostgreSQL tests, 273 SQLite tests with 34 PostgreSQL-only
+skips, all 24 frontend tests, production build, migration upgrade/drift and Compose checks.
+Local full suites passed 305 PostgreSQL and 271 SQLite / 34 skips before the last two guards;
+final runtime hardening passed additional focused checks on both engines. See
+[exact counts and scope](../../design/006-super-agent-runtime.md#final-validation).
+These prove deterministic local behavior and authority boundaries, not real cloud traffic.

@@ -14,7 +14,7 @@
 005  Promotion Policies + Hidden Certification    DONE (offline scope)
 005.1 Environment Bindings + Compatibility         DONE (control-plane)
 005.2 Environment Release + Rollout + Rollback      DONE (local)
-006  Super Agent Runtime                          IN PROGRESS (local)
+006  Super Agent Runtime                          DONE (local simulated)
 007  Travel Vertical + Maps MCP                   PLANNED
 ```
 
@@ -128,7 +128,7 @@ Task 005 is complete for offline policy/certification (169 PostgreSQL tests; 149
 
 ## Task 006 — Super Agent Runtime
 
-**Local bounded runtime implemented; final verification in progress.** The [design](../design/006-super-agent-runtime.md), [ordered prompt](../../codex/006-super-agent-runtime.md) and [ADR 006](../adrs/006-bounded-release-aware-runtime.md) define exact release consumption, current invocation authority, bounded plans, local adapters, recovery and the required test matrix.
+**Local bounded runtime implemented; local/CI verification complete.** The [design](../design/006-super-agent-runtime.md), [ordered prompt](../../codex/006-super-agent-runtime.md) and [ADR 006](../adrs/006-bounded-release-aware-runtime.md) define exact release consumption, current invocation authority, bounded plans, local adapters, recovery and the required test matrix.
 
 Consume the certified Capability Registry through the provider-neutral search interface. Implement query processing, classification, intent/entity extraction, candidate retrieval, planning, execution, evidence aggregation, result evaluation and response post-processing.
 

@@ -1,6 +1,6 @@
 # Super Agent — Runtime Plane
 
-**Status:** Local bounded runtime implemented in Task 006; complete regressions are in progress. Real providers, remote IAM and travel integration remain deferred. Learn the pattern choices in chapter 12.
+**Status:** Local bounded runtime implemented in Task 006; complete regressions passed. Real providers, remote IAM and travel integration remain deferred. Learn the pattern choices in chapter 12.
 
 ```mermaid
 flowchart TB
@@ -25,7 +25,7 @@ Routing must scale through candidate retrieval. The runtime should not place des
 
 ## Task 006 local implementation contract
 
-Implemented locally on 2026-10-19; final regression verification is in progress.
+Implemented locally on 2026-10-19; final regression verification is complete.
 Read the [complete design](../design/006-super-agent-runtime.md), [prompt](../../codex/006-super-agent-runtime.md)
 and [ADR 006](../adrs/006-bounded-release-aware-runtime.md).
 

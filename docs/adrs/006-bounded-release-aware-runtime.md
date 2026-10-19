@@ -1,6 +1,6 @@
 # ADR 006 — Bounded orchestration over current release authority
 
-Status: Accepted and implemented locally; full regression verification in progress.
+Status: Accepted and implemented locally; full regression verification complete.
 Date: 2026-10-19.
 Design: [Task 006](../design/006-super-agent-runtime.md).
 
@@ -57,7 +57,7 @@ Existing anchors: [rollout selection](../../services/studio_api/rollout_domain.p
 [registry](../../services/studio_api/registry.py).
 Enforcing tests in [test_runtime_authority.py](../../services/studio_api/tests/test_runtime_authority.py)
 include test_runtime_revocation_before_dispatch_prevents_invocation and
- test_runtime_canary_bucket_is_stable_on_replay. The in-flight barrier and original
+test_runtime_canary_bucket_is_stable_on_replay. The in-flight barrier and original
 snapshot checks are in [test_super_agent.py](../../services/studio_api/tests/test_super_agent.py).
 Canonical replay, interruption recovery, bounded pools and offline isolation are in
 [test_runtime_lifecycle.py](../../services/studio_api/tests/test_runtime_lifecycle.py).

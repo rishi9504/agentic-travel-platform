@@ -24,7 +24,7 @@ decision from its problem, through alternatives, into code and an adversarial te
 - **Proposed:** a discussion option that needs further design or validation.
 - **Deferred:** deliberately outside the current checkpoint.
 
-As of the 2026-10-14 documentation review, Tasks 001–005.1 are implemented within their documented local/control-plane boundaries. Task 005.2 also has a completed local release/rollout slice; runtime 006 and travel 007 remain planned. See the [current task index](../codex/README.md) and implementation records for exact scope and validation. The through-005.1 handbook intentionally excludes that later release slice.
+As of the 2026-10-19 implementation review, Tasks 001–005.1 are implemented within their documented local/control-plane boundaries. Task 005.2 also has a completed local release/rollout slice; runtime 006 has an implemented local bounded slice with completed local/CI verification; travel 007 remains planned. See the [current task index](../codex/README.md) and implementation records for exact scope and validation. The through-005.1 handbook intentionally excludes the later release/runtime slices.
 Do not infer deployment or a live provider integration from a deterministic local test.
 
 ## Study alongside implementation

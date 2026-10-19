@@ -50,6 +50,6 @@ constraints.
 
 ## Current boundary
 
-Chapters 1–8 explain foundations implemented through Task 004.3, while identifying future runtime/deployment boundaries. Chapter 9 explains implemented Task 005 offline policy/certification; chapters 10–11 explain implemented local binding/release mechanisms in 005.1/005.2. Chapter 12 explains the local Task 006 bounded runtime, with final verification in progress; real providers and travel behavior remain planned.
+Chapters 1–8 explain foundations implemented through Task 004.3, while identifying future runtime/deployment boundaries. Chapter 9 explains implemented Task 005 offline policy/certification; chapters 10–11 explain implemented local binding/release mechanisms in 005.1/005.2. Chapter 12 explains the local Task 006 bounded runtime, with completed local/CI verification; real providers and travel behavior remain planned.
 
 Before 005 read 3, 5, 8 and 9; before 005.1 read 10; before 005.2 read 11. After each task, follow the [learning documentation contract](../learning-documentation-contract.md): add actual code symbols, exact tests, results and design deviations. See the [discussion ledger](../project-context.md) and [ADRs](../adrs/README.md) for continuity.

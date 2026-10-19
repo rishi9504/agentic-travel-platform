@@ -164,10 +164,28 @@ Focused final runtime SQLite checks passed 61 with 2 PostgreSQL-only skips; 8 ta
 PostgreSQL checks passed for replay/recovery/dispatch fencing and schema/plan validation.
 All 24 frontend tests and production build passed. Full final SQLite/PostgreSQL suites
 are running. Exact final results will be recorded in the [006 design](design/006-super-agent-runtime.md#final-validation).
-Task remains IN PROGRESS until complete acceptance and learning verification.
+Task remained IN PROGRESS at this checkpoint; see the completed closure below.
 
 Real provider/MCP calls, remote IAM, distributed capacity, bookings/payments/tickets,
 durable human waits, persistent memory, cloud deployment, Jev, online evaluation and
 travel UI remain future work. Process-local fencing and result rejection do not prove
 that a remote side effect stopped. Interrupted synchronous requests are status-repaired,
 not replayed. See chapter 12 and canonical ADR 006 for failure drills and alternatives.
+
+
+## Task 006 closure - 2026-10-19
+
+Completed the authoritative bounded, release-aware local runtime design, including request
+replay races, monotonic recovery, scoped consumption/preview, concrete contracts, exact
+canary/rollout context, global call/capacity limits, private traces, safe metrics, offline
+isolation and repeatable demos. The final implementation commit e8cb1d7 passed all CI jobs:
+307 PostgreSQL tests; 273 SQLite tests / 34 skips; 24 frontend tests plus production build;
+migrations/drift and Compose. Local complete/focused runs are separately recorded in the
+[006 validation record](design/006-super-agent-runtime.md#final-validation); earlier checkpoint
+counts were not substituted for final verification. No blocked checks remain.
+
+Recovery command: `python -m services.super_agent.recovery`; expired requests become
+INTERRUPTED without replay. Retention/purge is explicit and documented. All readiness and
+runtime execution remain LOCAL_SIMULATED. Real transports, downstream IAM, distributed
+quota storage, writes, durable HITL/graph execution, memory, Jev, online evaluation and
+travel UI remain deferred. Next is Task 007 and its hardened companion design.
