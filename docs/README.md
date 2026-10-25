@@ -12,6 +12,7 @@ decision from its problem, through alternatives, into code and an adversarial te
 | Learn the architecture in order | [System design chapters](system-design-agent-mapping/README.md) |
 | Read a continuous explanation | [System design guide](system-design-agent-mapping/agent-platform-system-design-guide.md) |
 | Understand current component boundaries | [Architecture overview](architecture/00-system-overview.md) |
+| Understand the UI overhaul and current gaps | [Single-page plan](design/006-ui-overhaul-plan.md) and [API coverage](frontend-api-coverage.md) |
 | Implement a task | [Codex task index](../codex/README.md), then its paired [design note](design/README.md) |
 | Understand why a choice was made | [Architecture Decision Records](adrs/README.md) |
 | Recover project discussion context | [Discussion and decision ledger](project-context.md) |
@@ -33,3 +34,12 @@ Before running 005, read chapters 3, 5, 8 and 9. Before 005.1, read 10 and the p
 compatibility design. Before 005.2, read 11 and its migration/rollback design.
 After each implementation, open the named domain function and one test, predict a failure,
 then run the focused existing test. Record what the actual implementation changed.
+
+
+## UI planning checkpoint — 2026-10-25
+
+The backend through 006 remains implemented locally; browser coverage is incomplete.
+The [overhaul plan](design/006-ui-overhaul-plan.md) and paired 006.1–006.5 prompts/designs
+are authored. Start 006.1 before travel 007. Portable export/preview/confirm is a new
+full-stack feature in 006.5, including separate portable identity and local database IDs.
+This planning update does not implement those features or claim new application test results.

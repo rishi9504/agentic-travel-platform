@@ -21,19 +21,24 @@ trade-offs and known limitations.
 | 005.1 | DONE - binding context and compatibility locally verified | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
 | 005.2 | DONE - local release/rollout/rollback verified | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
 | 006 | DONE - bounded local runtime verified | [Super Agent runtime](006-super-agent-runtime.md) |
-| 007 | PLANNED | First travel vertical and Maps MCP |
+| 006.1 | READY | [Runtime workspace and shared UI foundation](006.1-runtime-workspace.md) |
+| 006.2 | AUTHORED — after prerequisites | [Evaluation authoring and evidence workspace](006.2-evaluation-workspace.md) |
+| 006.3 | AUTHORED — after prerequisites | [Guided promotion, bindings and release workspaces](006.3-governance-workspace.md) |
+| 006.4 | AUTHORED — after prerequisites | [Authoring, operations and complete interface parity](006.4-interface-parity-closure.md) |
+| 006.5 | AUTHORED — after prerequisites | [Portable agent export, validated preview and confirmed import](006.5-portable-agent-transfer.md) |
+| 007 | PLANNED — after UI/transfer closure | First travel vertical and Maps MCP |
 
 ## Next task
 
-Tasks 005, 005.1, 005.2 and 006 are complete within their documented offline/control-plane
-and local simulated boundaries. Next is Task 007 for the travel
-vertical and Maps integration; author its prompt and companion design before implementation.
-Task 006 provides exact release-aware routing, canonical receipts, bounded fake adapters,
-owner-only traces, clarification and interruption recovery. Read the
-[implementation and validation record](../docs/design/006-super-agent-runtime.md#final-validation)
-and [ADR 006](../docs/adrs/006-bounded-release-aware-runtime.md).
-Real provider/MCP transport, remote IAM, writes, cloud deployment and online evaluation
-remain absent. READY means authored instructions, not implementation of subsequent tasks.
+Start [006.1 — Runtime workspace](006.1-runtime-workspace.md), then 006.2–006.5
+in order. See the [source-backed gap review and single-page overhaul plan](../docs/design/006-ui-overhaul-plan.md)
+and [API coverage ledger](../docs/frontend-api-coverage.md).
+Tasks 001–006 remain DONE within their documented local/offline/simulated boundaries.
+READY/AUTHORED describe instructions, not delivered application behavior.
+006.5 adds new portable-identity and prepare–confirm transfer backend contracts; it is
+not a UI for existing import APIs. The 2026-10-25 plan supersedes the earlier suggestion
+to proceed directly to travel 007 and the conversational live-integration numbering.
+Real providers, remote authorization, cloud deployment and online evaluation remain deferred.
 
 ## Important
 

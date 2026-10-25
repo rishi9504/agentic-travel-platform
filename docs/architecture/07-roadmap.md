@@ -15,7 +15,12 @@
 005.1 Environment Bindings + Compatibility         DONE (control-plane)
 005.2 Environment Release + Rollout + Rollback      DONE (local)
 006  Super Agent Runtime                          DONE (local simulated)
-007  Travel Vertical + Maps MCP                   PLANNED
+006.1 Runtime workspace + UI foundation           READY
+006.2 Evaluation workspace                        AUTHORED (after 006.1)
+006.3 Governance workspace                        AUTHORED (after 006.2)
+006.4 Interface parity closure                    AUTHORED (after 006.3)
+006.5 Portable agent transfer                     AUTHORED (after 006.4)
+007  Travel Vertical + Maps MCP                   PLANNED (after UI/transfer closure)
 ```
 
 ## Why Task 003.5 exists
@@ -131,6 +136,16 @@ Task 005 is complete for offline policy/certification (169 PostgreSQL tests; 149
 **Local bounded runtime implemented; local/CI verification complete.** The [design](../design/006-super-agent-runtime.md), [ordered prompt](../../codex/006-super-agent-runtime.md) and [ADR 006](../adrs/006-bounded-release-aware-runtime.md) define exact release consumption, current invocation authority, bounded plans, local adapters, recovery and the required test matrix.
 
 Consume the certified Capability Registry through the provider-neutral search interface. Implement query processing, classification, intent/entity extraction, candidate retrieval, planning, execution, evidence aggregation, result evaluation and response post-processing.
+
+## Tasks 006.1–006.5 — Frontend overhaul and portable transfer
+
+The 2026-10-25 [source review and plan](../design/006-ui-overhaul-plan.md) adds five
+ordered checkpoints before travel: runtime/shell, evaluations, governance/releases,
+authoring/operations parity, then portable export–preview–confirm. Each has a paired
+prompt/design in the [task index](../../codex/README.md).
+006.5 includes backend identity mapping and validated import transactions; it is not
+merely wiring existing endpoints. Historical completion records above remain unchanged.
+Start 006.1 next. Live integrations remain separate from this local UI scope.
 
 ## Task 007 — Travel Vertical
 

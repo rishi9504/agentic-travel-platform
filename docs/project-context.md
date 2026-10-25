@@ -189,3 +189,28 @@ INTERRUPTED without replay. Retention/purge is explicit and documented. All read
 runtime execution remain LOCAL_SIMULATED. Real transports, downstream IAM, distributed
 quota storage, writes, durable HITL/graph execution, memory, Jev, online evaluation and
 travel UI remain deferred. Next is Task 007 and its hardened companion design.
+
+
+## Frontend overhaul and transfer decision — 2026-10-25
+
+Source baseline: 3d86bdb. Relevant project conversations were retrieved and compared
+with current source; retrieval is partial, not a claim that every historical chat was read.
+The user wants the frontend to reflect backend runtime stages and expose completed
+API/agent workflows, with design rationale for learning.
+
+The [single-page overhaul plan](design/006-ui-overhaul-plan.md), endpoint inventory and
+paired 006.1–006.5 prompts/designs now specify the work. 006.1 is next, followed by
+evaluation, governance, interface parity and portable transfer. This supersedes direct
+progression to 007 and earlier conversational numbering for live integration. All new
+tasks are unimplemented; backend 001–006 completion remains unchanged.
+
+Latest identity decision supersedes earlier advice requiring identical database IDs:
+preserve a trusted portable agent/skill identity while allowing environment-local primary
+keys. capability_key is a routing key, not automatically that identity. Export a fixed
+snapshot; destination preview shows exact content/diff, identity resolution, owner mapping
+and local bindings. Explicit confirmation creates a draft through the destination service.
+It must bind to the reviewed snapshot, recheck authority/concurrency, and be atomic and
+retry-safe. Import does not activate releases or copy source approvals/credentials.
+Fork creates a new portable identity with lineage. Schema migrations establish mapping
+tables once; per-agent transfers are product workflows, not migrations or SQL scripts.
+006.5 adds these backend contracts and tests with two isolated databases.
