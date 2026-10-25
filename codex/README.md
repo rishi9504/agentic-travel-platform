@@ -21,7 +21,7 @@ trade-offs and known limitations.
 | 005.1 | DONE - binding context and compatibility locally verified | [Environment bindings and platform compatibility](005.1-environment-bindings-platform-compatibility.md) |
 | 005.2 | DONE - local release/rollout/rollback verified | [Environment release, rollout and rollback](005.2-environment-release-rollout-rollback.md) |
 | 006 | DONE - bounded local runtime verified | [Super Agent runtime](006-super-agent-runtime.md) |
-| 006.1 | READY | [Runtime workspace and shared UI foundation](006.1-runtime-workspace.md) |
+| 006.1 | IN PROGRESS | [Runtime workspace and shared UI foundation](006.1-runtime-workspace.md) |
 | 006.2 | AUTHORED — after prerequisites | [Evaluation authoring and evidence workspace](006.2-evaluation-workspace.md) |
 | 006.3 | AUTHORED — after prerequisites | [Guided promotion, bindings and release workspaces](006.3-governance-workspace.md) |
 | 006.4 | AUTHORED — after prerequisites | [Authoring, operations and complete interface parity](006.4-interface-parity-closure.md) |

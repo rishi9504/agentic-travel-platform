@@ -84,6 +84,29 @@
       "provenance",
       "calls",
       "usage_tokens"
+    ],
+    "RuntimeHistory": [
+      "items",
+      "offset",
+      "limit",
+      "next_offset"
+    ],
+    "RuntimeDetail": [
+      "id",
+      "status",
+      "trace",
+      "created_at",
+      "environment",
+      "parent_id",
+      "child_ids"
+    ],
+    "RuntimeEvent": [
+      "id",
+      "created_at",
+      "node",
+      "status",
+      "elapsed_ms",
+      "code"
     ]
   },
   "paths": {
@@ -286,6 +309,7 @@
       "get"
     ],
     "/runtime/requests": [
+      "get",
       "post"
     ],
     "/runtime/requests/{id}": [
@@ -295,6 +319,9 @@
       "post"
     ],
     "/runtime/metrics": [
+      "get"
+    ],
+    "/workspace-permissions/me": [
       "get"
     ]
   }

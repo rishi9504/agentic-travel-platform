@@ -8,3 +8,6 @@ __pycache__/
 node_modules/
 dist/
 *.tsbuildinfo
+
+.test-tmp-*/
+.workspace-task-edit.py

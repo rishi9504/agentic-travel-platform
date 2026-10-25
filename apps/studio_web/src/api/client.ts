@@ -1,3 +1,4 @@
+import type { RuntimeInput, RuntimeOutput, RuntimeHistory, RuntimeDetail } from "./runtime";
 import type { EnvironmentRelease, ReleaseDetail, RolloutRevision } from "./types";
 import type { BindingEnvironment, BindingSummary, BindingSetSummary, PlatformSummary, EnvironmentSelection, BindingValidation, ContextAssertion } from "./types";
 import type { Agent, AuditEvent, DatasetVersion, EvaluationCaseResult, EvaluationRun, Manifest, ManifestRecord, PermissionSet, Promotion, RegistryEntry, Review, RoleAssignment, SuiteVersion, Version } from "./types";
@@ -10,19 +11,28 @@ export class ApiError extends Error {
 export class StudioApi {
   constructor(private baseUrl: string, private token: () => string | null) {}
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}, onStatus?: (status:number)=>void): Promise<T> {
     const token = this.token();
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
       headers: { ...(init.body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
     });
+    onStatus?.(response.status);
     if (!response.ok) {
       const body = await response.json().catch(() => ({})) as { detail?: string };
-      throw new ApiError(response.status, body.detail || `Studio API request failed (${response.status})`);
+      throw new ApiError(response.status, typeof body.detail === "string" ? body.detail : `Studio API request failed (${response.status}); check field values.`);
     }
     return response.status === 204 ? undefined as T : response.json() as Promise<T>;
   }
 
+  workspacePermissions = () => this.request<PermissionSet>("/workspace-permissions/me");
+  runtimeHistory = (offset=0) => this.request<RuntimeHistory>(`/runtime/requests?offset=${offset}&limit=20`);
+  runtimeDetail = (id:string) => this.request<RuntimeDetail>(`/runtime/requests/${id}`);
+  submitRuntime = async (body:RuntimeInput,key:string,parent?:string) => {
+    let httpStatus=0;
+    const result=await this.request<RuntimeOutput>(parent ? `/runtime/requests/${parent}/clarifications` : "/runtime/requests", {method:"POST",headers:{"Idempotency-Key":key},body:JSON.stringify(body)},status=>{httpStatus=status});
+    return {httpStatus,result};
+  };
   platformPermissions = () => this.request<PermissionSet>("/permissions/me");
   agents = () => this.request<Agent[]>("/agents");
   agent = (id: string) => this.request<Agent>(`/agents/${id}`);

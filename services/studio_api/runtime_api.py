@@ -1,10 +1,11 @@
 """Thin owner-scoped runtime transport; server owns adapter and budget configuration."""
-from fastapi import APIRouter,Depends,Header
+from fastapi import APIRouter,Depends,Header,Query
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from . import authorization as auth,promotion_domain as promotion
 from .errors import DomainError
+from . import runtime_views
 from .runtime_models import RuntimeRun,RuntimeTrace
 from services.super_agent.contracts import RuntimeInput,RuntimeOutput
 from services.super_agent.orchestrator import RuntimeService
@@ -21,12 +22,12 @@ def create_router(factory,principal,service=None):
     @router.post('/runtime/requests/{id}/clarifications',response_model=RuntimeOutput,responses={202:{'model':RuntimeOutput}})
     def clarify(id:str,body:RuntimeInput,idempotency_key:str=Header(min_length=1,max_length=200),actor=Depends(principal)):
         return submit(body,idempotency_key,actor,id)
-    @router.get('/runtime/requests/{id}')
+    @router.get('/runtime/requests',response_model=runtime_views.RuntimeHistory)
+    def history(offset:int=Query(0,ge=0),limit:int=Query(20,ge=1,le=100),actor=Depends(principal)):
+        return runtime_views.history(service.store,actor,offset,limit)
+    @router.get('/runtime/requests/{id}',response_model=runtime_views.RuntimeDetail)
     def read(id:str,actor=Depends(principal)):
-        result=service.store.read(actor,id)
-        with factory.begin() as db:
-            trace=list(db.scalars(select(RuntimeTrace).where(RuntimeTrace.run_id==id).order_by(RuntimeTrace.created_at,RuntimeTrace.id)))
-            return {**result,'trace':[{'node':t.node,'status':t.status,'elapsed_ms':t.elapsed_ms,'code':t.code} for t in trace]}
+        return runtime_views.detail(service.store,actor,id)
     @router.get('/runtime/metrics')
     def metrics(actor=Depends(principal)):
         with factory.begin() as db:

@@ -140,3 +140,13 @@ an aggregate screen, but must still be explicitly accounted for.
 
 These are planned contracts, not existing endpoints. Add actual method/path, permission and
 test rows as each is implemented. Keep hidden evaluation data out of every new projection.
+
+## 006.1 implementation checkpoint
+Runtime owner list/detail/submit/clarification are connected through
+[StudioApi](../apps/studio_web/src/api/client.ts) to
+[Run](../apps/studio_web/src/pages/Runtime.tsx), covered by
+[runtime components](../apps/studio_web/src/test/runtime.test.tsx) and
+[owner projection tests](../services/studio_api/tests/test_runtime_workspace.py).
+New GET /runtime/requests and GET /workspace-permissions/me are bounded/permission-only
+projections. Detail adds typed safe event metadata and bounded parent/child navigation.
+Browser journey remains unverified due to browser tool initialization failure.

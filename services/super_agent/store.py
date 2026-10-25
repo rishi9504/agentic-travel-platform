@@ -64,16 +64,18 @@ class Store:
     def read(self,actor,id):
         with self.factory.begin() as db:
             promotion.lock_governance(db)
-            run=db.get(RuntimeRun,id)
-            if not run or run.requested_by!=actor.name:raise DomainError('Resource not found',404)
-            self.authority.authorize_request(db,actor,run.environment)
-            control=db.get(RuntimeControl,id)
-            if control:self.interrupt(db,control)
-            result=control.result if control and control.result else empty(id,run.status)
-            for scope in result.get('_scopes',[]):
-                auth.require(db,actor,'runtime.consume',scope)
-                if run.environment!='PROD':auth.require(db,actor,'runtime.preview',scope)
-            return {k:v for k,v in result.items() if not k.startswith('_')}
+            return self.read_in_transaction(db,actor,id)
+    def read_in_transaction(self,db,actor,id):
+        run=db.get(RuntimeRun,id)
+        if not run or run.requested_by!=actor.name:raise DomainError('Resource not found',404)
+        self.authority.authorize_request(db,actor,run.environment)
+        control=db.get(RuntimeControl,id)
+        if control:self.interrupt(db,control)
+        result=control.result if control and control.result else empty(id,run.status)
+        for scope in result.get('_scopes',[]):
+            auth.require(db,actor,'runtime.consume',scope)
+            if run.environment!='PROD':auth.require(db,actor,'runtime.preview',scope)
+        return {k:v for k,v in result.items() if not k.startswith('_')}
     def recover(self,instant=None,limit=100):
         count=0
         with self.factory.begin() as db:

@@ -197,3 +197,33 @@ Local full suites passed 305 PostgreSQL and 271 SQLite / 34 skips before the las
 final runtime hardening passed additional focused checks on both engines. See
 [exact counts and scope](../../design/006-super-agent-runtime.md#final-validation).
 These prove deterministic local behavior and authority boundaries, not real cloud traffic.
+
+## Observing runtime execution from the browser (006.1 checkpoint)
+
+A lost POST response is ambiguous: the server may have completed the request. A
+fresh key could repeat physical work. `components/useIntent.ts::useIntent` retains
+the exact cloned input/key in memory; intentional retry reads the canonical receipt.
+Unlike localStorage, this does not persist query text across identities or refresh.
+The operating cost is re-entry after reload. Durable encrypted drafts would become
+preferable only if measured abandoned clarification/recovery sessions exceed 5%.
+
+The request is synchronous until its response supplies an ID. Runtime.tsx shows
+submitting/processing, then polls only RUNNING detail every two seconds, stops on
+terminal or read errors, and renders actual ordered trace events. An absent node
+means not observed, not skipped. This avoids a second frontend orchestration model.
+Streaming is deferred until observed polling load or p95 observation delay exceeds
+the two-second UI target enough to justify protocol and reconnect complexity.
+
+`services/studio_api/runtime_views.py::history/detail` authorize under the same
+governance transaction as safe projection. `Store.read_in_transaction` keeps owner
+isolation and current selected-agent permissions. Administrator status cannot read
+someone else's request. The new history index bounds the owner scan; an empty
+authorized page can still have next_offset because revoked rows are omitted.
+
+Failure drill: submit Hello, lose the response, switch identity, then let the old
+response arrive. The remounted identity boundary ignores completion and clears drafts.
+Tests `runtime.test.tsx` ("retains exact key and body", "discards late submit
+completion") and `test_runtime_workspace.py::test_owner_history_detail_pagination_and_current_permissions`
+exercise these boundaries. Exercise: should logout cancel the server? Answer: no;
+only observation stops. No cancellation endpoint or remote-stop guarantee is added.
+Implemented local projections and UI; browser acceptance is still outstanding.

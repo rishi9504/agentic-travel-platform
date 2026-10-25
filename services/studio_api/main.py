@@ -301,6 +301,10 @@ def create_app(factory=None, tokens=None, capability_search=None, cors_origins=N
     def platform_permissions(db=Depends(session, scope="function"), actor=Depends(principal)):
         return {"subject": actor.name, "roles": sorted(auth.roles(db, actor)), "permissions": sorted(auth.permissions(db, actor))}
 
+    @app.get("/workspace-permissions/me")
+    def workspace_permissions(db=Depends(session, scope="function"), actor=Depends(principal)):
+        return {"subject": actor.name, "roles": sorted(auth.roles(db, actor)), "permissions": sorted(auth.permissions_any_scope(db, actor))}
+
     @app.get("/role-assignments")
     def platform_roles(db=Depends(session, scope="function"), actor=Depends(principal)):
         auth.require(db, actor, "rbac.manage")

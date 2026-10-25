@@ -214,3 +214,11 @@ retry-safe. Import does not activate releases or copy source approvals/credentia
 Fork creates a new portable identity with lineage. Schema migrations establish mapping
 tables once; per-agent transfers are product workflows, not migrations or SQL scripts.
 006.5 adds these backend contracts and tests with two isolated databases.
+
+## Runtime workspace checkpoint - 2026-10-25
+
+User authorized 006.1 and 006.2 and periodic checkpoint pushes. Implemented the
+006.1 permission-shaped shell, owner-safe paginated runtime projection, event detail
+and in-memory exact-intent recovery. Current acceptance status and learning rationale
+are in the 006.1 design/chapter 12. Browser initialization is currently unavailable;
+no completed real browser journey or DONE status is claimed.

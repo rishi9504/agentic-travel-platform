@@ -1,11 +1,12 @@
 """Minimal durable structured runtime observations, never raw conversation logs."""
 from datetime import datetime
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from .models import Base, Record
 
 class RuntimeRun(Record, Base):
     __tablename__ = "runtime_runs"
+    __table_args__ = (Index("ix_runtime_owner_history", "requested_by", "created_at", "id"),)
     requested_by: Mapped[str] = mapped_column(String(200))
     environment: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(30), default="RUNNING")
@@ -22,7 +23,7 @@ class RuntimeTrace(Record, Base):
 
 class RuntimeControl(Base):
     __tablename__ = "runtime_controls"
-    __table_args__ = (UniqueConstraint("actor", "operation", "key"),)
+    __table_args__ = (UniqueConstraint("actor", "operation", "key"), Index("ix_runtime_parent", "parent_id"),)
     run_id: Mapped[str] = mapped_column(ForeignKey("runtime_runs.id"),primary_key=True)
     actor: Mapped[str] = mapped_column(String(200))
     operation: Mapped[str] = mapped_column(String(30))

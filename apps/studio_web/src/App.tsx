@@ -4,14 +4,15 @@ import { ApiProvider } from "./api/ApiContext";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { Login } from "./components/Login";
 import { Shell } from "./components/Shell";
-import { WebMcpTools } from "./components/WebMcpTools";
+import { Runtime } from "./pages/Runtime";
+import { Landing, WorkspaceGate } from "./components/WorkspaceAccess";
 import { AgentDetail } from "./pages/AgentDetail";
 import { Agents } from "./pages/Agents";
 import { Audit } from "./pages/Audit";
 import { CreateVersion } from "./pages/CreateVersion";
-import { Dashboard } from "./pages/Dashboard";
+
 import { Registry } from "./pages/Registry";
 import { VersionDetail } from "./pages/VersionDetail";
 
-function AuthenticatedApp() { const { identity } = useAuth(); if (!identity) return <Login/>; return <IdentityQueries identity={identity.subject}><ApiProvider><WebMcpTools/><Routes><Route element={<Shell/>}><Route index element={<Dashboard/>}/><Route path="agents" element={<Agents/>}/><Route path="agents/:agentId" element={<AgentDetail/>}/><Route path="agents/:agentId/versions/new" element={<CreateVersion/>}/><Route path="versions/:versionId" element={<VersionDetail/>}/><Route path="registry" element={<Registry/>}/><Route path="audit" element={<Audit/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Route></Routes></ApiProvider></IdentityQueries>; }
+function AuthenticatedApp() { const { identity } = useAuth(); if (!identity) return <Login/>; return <IdentityQueries identity={identity.subject}><ApiProvider><Routes><Route element={<Shell/>}><Route index element={<Landing/>}/><Route path="run" element={<WorkspaceGate permission="runtime.consume"><Runtime/></WorkspaceGate>}/><Route path="run/:requestId" element={<WorkspaceGate permission="runtime.consume"><Runtime/></WorkspaceGate>}/><Route path="agents" element={<WorkspaceGate permission="agent.read"><Agents/></WorkspaceGate>}/><Route path="agents/:agentId" element={<WorkspaceGate permission="agent.read"><AgentDetail/></WorkspaceGate>}/><Route path="agents/:agentId/versions/new" element={<WorkspaceGate permission="version.create"><CreateVersion/></WorkspaceGate>}/><Route path="versions/:versionId" element={<WorkspaceGate permission="agent.read"><VersionDetail/></WorkspaceGate>}/><Route path="registry" element={<WorkspaceGate permission="registry.read"><Registry/></WorkspaceGate>}/><Route path="audit" element={<WorkspaceGate permission="audit.read"><Audit/></WorkspaceGate>}/><Route path="*" element={<Navigate to="/" replace/>}/></Route></Routes></ApiProvider></IdentityQueries>; }
 export function App() { return <BrowserRouter><AuthProvider><AuthenticatedApp/></AuthProvider></BrowserRouter>; }
