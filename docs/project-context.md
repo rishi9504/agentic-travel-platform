@@ -222,3 +222,12 @@ User authorized 006.1 and 006.2 and periodic checkpoint pushes. Implemented the
 and in-memory exact-intent recovery. Current acceptance status and learning rationale
 are in the 006.1 design/chapter 12. Browser initialization is currently unavailable;
 no completed real browser journey or DONE status is claimed.
+
+## Resumed workspace implementation - 2026-10-26
+
+006.1 checkpoint 59260e6 was pushed before the usage-limit interruption. The owner
+authorized resuming both tasks. 006.2 asset authoring, run launch/detail and safe API
+projections now pass focused backend/component checks. Playwright against a fresh
+disposable database provides the real-browser acceptance path because the bundled
+browser plugin still fails initialization. It uses real local workers and fixture
+adapters; no normal development database or live transport is involved.

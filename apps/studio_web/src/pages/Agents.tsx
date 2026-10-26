@@ -2,14 +2,15 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useApi } from "../api/ApiContext";
+import { useWorkspacePermissions } from "../components/WorkspaceAccess";
 import { Badge, Empty, ErrorNotice, Loading, PermissionAction } from "../components/Status";
 
 export function Agents() {
-  const api = useApi(), cache = useQueryClient();
-  const list = useQuery({ queryKey: ["agents"], queryFn: api.agents });
+  const api = useApi(), cache = useQueryClient(), workspace = useWorkspacePermissions();
+  const list = useQuery({ queryKey: ["agents"], queryFn: api.agents, enabled: workspace.includes("agent.read"), retry:false });
   const access = useQuery({ queryKey: ["permissions", "platform"], queryFn: api.platformPermissions });
   const [open, setOpen] = useState(false);
-  const create = useMutation({ mutationFn: api.createAgent, onSuccess: () => { cache.invalidateQueries({ queryKey: ["agents"] }); setOpen(false); } });
+  const create = useMutation({ mutationFn: api.createAgent, onSuccess: () => { cache.invalidateQueries({ queryKey: ["agents"] }); setOpen(false); void cache.invalidateQueries({queryKey:["workspace-permissions"]}); } });
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const data = new FormData(event.currentTarget); create.mutate({ name: String(data.get("name")), description: String(data.get("description")) }); }
   return <div className="stack"><div className="page-actions"><p>Agents and their immutable promotion artifacts.</p><PermissionAction permissions={access.data?.permissions ?? []} requires="agent.create"><button onClick={() => setOpen(!open)}>New agent</button></PermissionAction></div>
     {open && <form className="card form-grid" onSubmit={submit}><h2>Create agent</h2><label>Name<input name="name" required maxLength={200}/></label><label className="wide">Description<textarea name="description" rows={3}/></label>{create.error && <ErrorNotice error={create.error}/>}<div className="wide actions"><button type="button" className="ghost" onClick={() => setOpen(false)}>Cancel</button><button disabled={create.isPending}>Create</button></div></form>}

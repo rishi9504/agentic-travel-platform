@@ -14,3 +14,5 @@ Supersede a record explicitly when its choice changes.
 - [Immutable environment context and explicit platform selection](005-immutable-environment-context.md) - Implemented control-plane in 005.1; remote enforcement deferred.
 
 - [Bounded orchestration over current release authority](006-bounded-release-aware-runtime.md) — Implemented local bounded runtime in 006; local/CI verification complete.
+
+- [006.1: Server-owned workspace observation](0061-server-owned-workspace-observation.md) - bounded projections, identity isolation and exact-intent recovery.

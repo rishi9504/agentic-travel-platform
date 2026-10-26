@@ -24,3 +24,11 @@ textarea {min-height:90px;width:100%;max-width:100%;padding:.6rem}
 :focus-visible {outline:3px solid #7aa7ff;outline-offset:3px}
 dd {overflow-wrap:anywhere}
 @media(max-width:850px){.runtime-layout{grid-template-columns:1fr}.app-shell{display:block}.app-shell aside{position:static;width:auto}.app-shell aside nav{display:flex;flex-wrap:wrap}.work-area{margin-left:0;min-width:0}.content{padding:1rem}header{flex-wrap:wrap}.actions{flex-wrap:wrap}}
+
+@media(max-width:900px){
+ .app-shell{display:block}.app-shell aside{position:static;width:auto;height:auto;gap:.5rem}
+ .app-shell aside nav{display:flex;flex-wrap:wrap}.app-shell aside nav a{font-size:.9rem}
+ .brand{padding-bottom:.5rem}.brand>div:last-child{font-size:1rem}
+ .environment{margin-top:.3rem;font-size:.76rem;padding:.4rem}
+ .work-area{min-width:0}.runtime-layout{grid-template-columns:1fr}
+}

@@ -83,3 +83,31 @@ Inspect the relevant scenarios in [verification source](../../../services/studio
 After changing this component, record the exact new test names and the observed result here.
 
 Existing test to inspect: `test_postgres_materializer_lease_takeover_fences_stale_owner`. This documentation update did not rerun it.
+
+## Browser intent and durable job ownership (006.2)
+
+The browser observes a receipt; the evaluation worker owns materialization and execution.
+Closing or refreshing the browser does not replay submission or cancel a run. RunDetail
+polls active states every two seconds, refreshes expanded case/artifact pages, performs
+a final terminal refresh, and stops on terminal/read errors. No percentage is invented
+from an incomplete page. Cancellation requests terminalization while retaining completed
+evidence; CANCELLING differs from CANCELLED.
+
+A lost run-submit response uses useIntent's exact in-memory body/key to reconcile the
+receipt. Receipt-less asset commands use useAssetAction: block another write, refresh
+lists, inspect before issuing a new action. This is intentionally weaker than durable
+exactly-once asset writes. SQL remains authoritative; no raw prompt or asset draft is
+persisted in browser storage. The cost is re-entry/reconciliation after refresh.
+
+Failure drill: launch 800 cases, close the browser during MATERIALIZING and return.
+Read the existing run and bounded case pages; never start a replacement to obtain progress.
+Tests test_real_worker_case_artifact_pages_safe_download_and_exact_retry (25 cases and
+artifacts across pages), existing test_cancellation_and_stale_worker_fencing, and browser
+"author immutable assets, launch frozen target, and observe real worker evidence"
+locate the actual boundaries. Exercise: why does an aborting fetch not cancel a worker?
+Because observer lifetime and durable execution authority are separate.
+
+Streaming is deferred until measured poll load or observation latency justifies reconnect
+and event sequencing. Asset receipts become preferable when more than 1% of writes
+require manual ambiguity recovery. These are evolution signals, not measured thresholds
+already reached. Implemented scope remains local/simulated, with no remote-stop claim.

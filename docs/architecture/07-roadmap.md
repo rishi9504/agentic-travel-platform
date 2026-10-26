@@ -145,7 +145,7 @@ authoring/operations parity, then portable export–preview–confirm. Each has 
 prompt/design in the [task index](../../codex/README.md).
 006.5 includes backend identity mapping and validated import transactions; it is not
 merely wiring existing endpoints. Historical completion records above remain unchanged.
-Start 006.1 next. Live integrations remain separate from this local UI scope.
+006.1 and 006.2 implementation/browser checkpoints are under final verification. Governance 006.3 follows their closure. Live integrations remain separate from this local UI scope.
 
 ## Task 007 — Travel Vertical
 

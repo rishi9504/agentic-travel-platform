@@ -25,8 +25,8 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 | 005.1 | [Prompt](../../codex/005.1-environment-bindings-platform-compatibility.md) | [Design](005.1-environment-bindings-platform-compatibility.md) | Done; binding control-plane and compatibility locally verified |
 | 005.2 | [Prompt](../../codex/005.2-environment-release-rollout-rollback.md) | [Design](005.2-environment-release-rollout-rollback.md) | Done; local release, rollout and rollback verified |
 | 006 | [Prompt](../../codex/006-super-agent-runtime.md) | [Design](006-super-agent-runtime.md) | Done; bounded release-aware runtime locally and CI verified |
-| 006.1 | [Prompt](../../codex/006.1-runtime-workspace.md) | [Design](006.1-runtime-workspace.md) | Ready — not implemented |
-| 006.2 | [Prompt](../../codex/006.2-evaluation-workspace.md) | [Design](006.2-evaluation-workspace.md) | Authored; after prerequisites — not implemented |
+| 006.1 | [Prompt](../../codex/006.1-runtime-workspace.md) | [Design](006.1-runtime-workspace.md) | Implementation/browser checks passed; final suite closure running |
+| 006.2 | [Prompt](../../codex/006.2-evaluation-workspace.md) | [Design](006.2-evaluation-workspace.md) | Implementation/browser checks passed; final suite closure running |
 | 006.3 | [Prompt](../../codex/006.3-governance-workspace.md) | [Design](006.3-governance-workspace.md) | Authored; after prerequisites — not implemented |
 | 006.4 | [Prompt](../../codex/006.4-interface-parity-closure.md) | [Design](006.4-interface-parity-closure.md) | Authored; after prerequisites — not implemented |
 | 006.5 | [Prompt](../../codex/006.5-portable-agent-transfer.md) | [Design](006.5-portable-agent-transfer.md) | Authored; after prerequisites — not implemented |

@@ -150,3 +150,16 @@ Runtime owner list/detail/submit/clarification are connected through
 New GET /runtime/requests and GET /workspace-permissions/me are bounded/permission-only
 projections. Detail adds typed safe event metadata and bounded parent/child navigation.
 Browser journey remains unverified due to browser tool initialization failure.
+
+## 006.2 implementation checkpoint
+
+Dataset, draft/version/case/publication, evaluator/plugin/version and suite/version
+routes are connected via [StudioApi](../apps/studio_web/src/api/client.ts) and
+[asset screens](../apps/studio_web/src/pages/EvaluationAssets.tsx).
+The version panel links into [run launch and inspection](../apps/studio_web/src/pages/EvaluationRuns.tsx).
+Added GET /evaluator-plugins, GET /evaluation-runs, GET /evaluation-runs/{id}/artifacts;
+extended asset version lists with bounded parent/status filters. Artifact content is
+fetched through authorized GET /evaluation-artifacts/{id}, never a storage URL.
+Tests: [backend](../services/studio_api/tests/test_evaluation_workspace.py),
+[components](../apps/studio_web/src/test/evaluation-workspace.test.tsx),
+[real local browser](../apps/studio_web/e2e/workspaces.spec.ts).

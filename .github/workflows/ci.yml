@@ -106,3 +106,38 @@ jobs:
 
       - name: Run PostgreSQL-backed tests
         run: python -m pytest -q
+
+  workspace-browser:
+    name: Workspace browser journeys (local adapters)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/studio_web/package-lock.json
+      - name: Install test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Install locked frontend dependencies
+        working-directory: apps/studio_web
+        run: npm ci
+      - name: Install Chromium
+        working-directory: apps/studio_web
+        run: npx playwright install --with-deps chromium
+      - name: Test real local API journeys
+        working-directory: apps/studio_web
+        env:
+          STUDIO_E2E_PYTHON: python
+        run: npm run test:browser
+      - name: Save browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-browser-failures
+          path: apps/studio_web/test-results/

@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import exists, select
+from sqlalchemy import exists, select, or_, and_
 
 from . import authorization as auth, domain, evaluation_domain as evaluation
 from .errors import DomainError
@@ -14,7 +14,7 @@ from .evaluation_observability import telemetry
 from .models import (
     AgentVersion, CaseExecution, DatasetVersion, EvaluationCase, EvaluationDataset,
     EvaluationArtifact, EvaluationExecutionGrant, EvaluationResult, EvaluationRun, EvaluationSuite, EvaluationSuiteVersion,
-    EvaluatorDefinition, EvaluatorVersion, ExecutionAttempt, RunMetric, SuiteEvaluator,
+    EvaluatorDefinition, EvaluatorVersion, ExecutionAttempt, RunMetric, SuiteEvaluator, QualityObservation,
 )
 
 
@@ -101,6 +101,10 @@ class RunOutput(BaseModel):
     snapshot_hash: str | None = None
     execution_policy: dict | None = None
     invocation_adapter_key: str | None = None
+    context_revision_id: str | None = None
+    cancellation_requested: bool | None = None
+    evidence_eligibility: str | None = None
+    quality_observations_published: bool | None = None
     total_cases: int | None = None
     materialized_cases: int | None = None
     materialization_cursor: int | None = None
@@ -166,11 +170,13 @@ def create_router(session, principal):
         return [values(evaluation.add_case(db, actor, id, c.case_key, c.input, c.reference, c.metadata)) for c in body.cases]
 
     @router.get("/dataset-versions")
-    def dataset_versions(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
+    def dataset_versions(status: Literal["PUBLISHED","DRAFT","ALL"] = "PUBLISHED", dataset_id: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
         auth.require_any_scope(db, actor, "evaluation.summary.read")
-        statement = select(DatasetVersion, EvaluationDataset).join(EvaluationDataset).where(DatasetVersion.status == "PUBLISHED")
+        statement = select(DatasetVersion, EvaluationDataset).join(EvaluationDataset)
+        if status != "ALL": statement = statement.where(DatasetVersion.status == status)
+        if dataset_id: statement = statement.where(DatasetVersion.dataset_id == dataset_id)
         if not hidden_allowed(db, actor): statement = statement.where(EvaluationDataset.visibility == "VISIBLE")
-        rows = db.execute(statement.order_by(EvaluationDataset.name, DatasetVersion.number).offset(offset).limit(limit)).all()
+        rows = db.execute(statement.order_by(EvaluationDataset.name, DatasetVersion.number, DatasetVersion.id).offset(offset).limit(limit)).all()
         return [{**values(version), "dataset_name": dataset.name, "purpose": dataset.purpose, "visibility": dataset.visibility} for version, dataset in rows]
 
     @router.get("/dataset-versions/{id}/cases")
@@ -192,22 +198,24 @@ def create_router(session, principal):
         auth.require_any_scope(db, actor, "evaluation.summary.read")
         query = select(EvaluatorDefinition)
         if not hidden_allowed(db, actor):
-            query = query.where(exists(select(EvaluatorVersion.id).where(
+            query = query.where(or_(exists(select(EvaluatorVersion.id).where(
                 EvaluatorVersion.evaluator_id == EvaluatorDefinition.id,
-                EvaluatorVersion.visibility == "VISIBLE",
-            )))
-        return [values(x) for x in db.scalars(query.order_by(EvaluatorDefinition.created_at).offset(offset).limit(limit))]
+                EvaluatorVersion.visibility == "VISIBLE")),
+                and_(EvaluatorDefinition.created_by==actor.name,
+                     ~exists(select(EvaluatorVersion.id).where(EvaluatorVersion.evaluator_id==EvaluatorDefinition.id)))))
+        return [values(x) for x in db.scalars(query.order_by(EvaluatorDefinition.created_at,EvaluatorDefinition.id).offset(offset).limit(limit))]
 
     @router.post("/evaluators/{id}/versions", status_code=201)
     def create_evaluator_version(id: str, body: EvaluatorVersionInput, db=Depends(session, scope="function"), actor=Depends(principal)):
         return values(evaluation.create_evaluator_version(db, actor, id, **body.model_dump()))
 
     @router.get("/evaluator-versions")
-    def evaluator_versions(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
+    def evaluator_versions(evaluator_id: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
         auth.require_any_scope(db, actor, "evaluation.summary.read")
         query = select(EvaluatorVersion)
+        if evaluator_id: query = query.where(EvaluatorVersion.evaluator_id == evaluator_id)
         if not hidden_allowed(db, actor): query = query.where(EvaluatorVersion.visibility == "VISIBLE")
-        return [values(x) for x in db.scalars(query.order_by(EvaluatorVersion.created_at).offset(offset).limit(limit))]
+        return [values(x) for x in db.scalars(query.order_by(EvaluatorVersion.created_at,EvaluatorVersion.id).offset(offset).limit(limit))]
 
     @router.get("/evaluator-versions/{id}")
     def evaluator_version(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -222,22 +230,24 @@ def create_router(session, principal):
         auth.require_any_scope(db, actor, "evaluation.summary.read")
         query = select(EvaluationSuite)
         if not hidden_allowed(db, actor):
-            query = query.where(exists(select(EvaluationSuiteVersion.id).where(
+            query = query.where(or_(exists(select(EvaluationSuiteVersion.id).where(
                 EvaluationSuiteVersion.suite_id == EvaluationSuite.id,
-                EvaluationSuiteVersion.visibility == "VISIBLE",
-            )))
-        return [values(x) for x in db.scalars(query.order_by(EvaluationSuite.created_at).offset(offset).limit(limit))]
+                EvaluationSuiteVersion.visibility == "VISIBLE")),
+                and_(EvaluationSuite.created_by==actor.name,
+                     ~exists(select(EvaluationSuiteVersion.id).where(EvaluationSuiteVersion.suite_id==EvaluationSuite.id)))))
+        return [values(x) for x in db.scalars(query.order_by(EvaluationSuite.created_at,EvaluationSuite.id).offset(offset).limit(limit))]
 
     @router.post("/evaluation-suites/{id}/versions", status_code=201)
     def create_suite_version(id: str, body: SuiteVersionInput, db=Depends(session, scope="function"), actor=Depends(principal)):
         return values(evaluation.create_suite_version(db, actor, id, body.evaluator_version_ids, body.aggregation))
 
     @router.get("/evaluation-suite-versions")
-    def suite_versions(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
+    def suite_versions(suite_id: str | None = None, offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), db=Depends(session, scope="function"), actor=Depends(principal)):
         auth.require_any_scope(db, actor, "evaluation.summary.read")
         query = select(EvaluationSuiteVersion)
+        if suite_id: query = query.where(EvaluationSuiteVersion.suite_id == suite_id)
         if not hidden_allowed(db, actor): query = query.where(EvaluationSuiteVersion.visibility == "VISIBLE")
-        return [suite_view(db, x) for x in db.scalars(query.order_by(EvaluationSuiteVersion.created_at).offset(offset).limit(limit))]
+        return [suite_view(db, x) for x in db.scalars(query.order_by(EvaluationSuiteVersion.created_at,EvaluationSuiteVersion.id).offset(offset).limit(limit))]
 
     @router.get("/evaluation-suite-versions/{id}")
     def suite_version(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -251,8 +261,34 @@ def create_router(session, principal):
     @router.get("/versions/{id}/evaluation-runs", response_model=list[RunOutput], response_model_exclude_none=True)
     def runs(id: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), db=Depends(session, scope="function"), actor=Depends(principal)):
         version = domain.get(db, AgentVersion, id); auth.require(db, actor, "evaluation.summary.read", version.agent_id)
-        rows = db.scalars(select(EvaluationRun).where(EvaluationRun.target_version_id == id).order_by(EvaluationRun.created_at.desc()).offset(offset).limit(limit)).all()
+        rows = db.scalars(select(EvaluationRun).where(EvaluationRun.target_version_id == id).order_by(EvaluationRun.created_at.desc(),EvaluationRun.id.desc()).offset(offset).limit(limit)).all()
         return [run_summary(db, actor, row) for row in rows]
+
+    @router.get("/evaluator-plugins")
+    def plugins(db=Depends(session, scope="function"), actor=Depends(principal)):
+        auth.require_any_scope(db, actor, "evaluation.summary.read")
+        from .evaluator_metadata import metadata
+        return metadata()
+
+    @router.get("/evaluation-runs", response_model=list[RunOutput], response_model_exclude_none=True)
+    def workspace_runs(offset:int=Query(0,ge=0),limit:int=Query(20,ge=1,le=100),
+                       db=Depends(session, scope="function"),actor=Depends(principal)):
+        ids=auth.readable_agent_ids(db,actor,"evaluation.summary.read")
+        query=select(EvaluationRun)
+        if ids is not None:query=query.where(EvaluationRun.agent_id.in_(ids))
+        rows=db.scalars(query.order_by(EvaluationRun.created_at.desc(),EvaluationRun.id.desc()).offset(offset).limit(limit))
+        return [run_summary(db,actor,row) for row in rows]
+
+    @router.get("/evaluation-runs/{id}/artifacts")
+    def artifacts(id:str,offset:int=Query(0,ge=0),limit:int=Query(20,ge=1,le=100),
+                  db=Depends(session, scope="function"),actor=Depends(principal)):
+        run=domain.get(db,EvaluationRun,id)
+        permission="evaluation.hidden.detail.read" if run.classification=="HIDDEN" else "evaluation.visible.detail.read"
+        auth.require(db,actor,permission,run.agent_id)
+        query=select(EvaluationArtifact).where(EvaluationArtifact.run_id==id)
+        if "evaluation.hidden.detail.read" not in auth.permissions(db,actor,run.agent_id):query=query.where(EvaluationArtifact.visibility=="VISIBLE")
+        return [values(item,exclude=("store_key",)) for item in db.scalars(
+            query.order_by(EvaluationArtifact.created_at,EvaluationArtifact.id).offset(offset).limit(limit))]
 
     @router.get("/evaluation-runs/{id}", response_model=RunOutput, response_model_exclude_none=True)
     def run(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
@@ -287,7 +323,7 @@ def create_router(session, principal):
     @router.get("/evaluation-artifacts/{id}")
     def artifact(id: str, db=Depends(session, scope="function"), actor=Depends(principal)):
         item = domain.get(db, EvaluationArtifact, id); run = domain.get(db, EvaluationRun, item.run_id)
-        permission = "evaluation.hidden.detail.read" if item.visibility == "HIDDEN" else "evaluation.visible.detail.read"
+        permission = "evaluation.hidden.detail.read" if item.visibility == "HIDDEN" or run.classification == "HIDDEN" else "evaluation.visible.detail.read"
         auth.require(db, actor, permission, run.agent_id)
         content = artifact_store.get(item.store_key)
         import hashlib
@@ -322,7 +358,10 @@ def run_summary(db, actor, run, include_comparison=False):
         baseline = domain.get(db, EvaluationRun, run.baseline_run_id)
         auth.require(db, actor, "evaluation.summary.read", baseline.agent_id)
     metrics = [values(x) for x in db.scalars(select(RunMetric).where(RunMetric.run_id == run.id).order_by(RunMetric.metric_key))]
-    detail = {"dataset_version_id": run.dataset_version_id, "suite_version_id": run.suite_version_id,
+    detail = {"context_revision_id":run.context_revision_id,"cancellation_requested":run.cancellation_requested,
+              "evidence_eligibility":"POLICY_ASSESSMENT_REQUIRED",
+              "quality_observations_published":bool(db.scalar(select(QualityObservation.id).where(QualityObservation.run_id==run.id).limit(1))),
+              "dataset_version_id": run.dataset_version_id, "suite_version_id": run.suite_version_id,
               "baseline_run_id": run.baseline_run_id, "snapshot_hash": run.snapshot_hash,
               "execution_policy": run.execution_policy, "invocation_adapter_key": run.invocation_adapter_key,
               "total_cases": run.total_cases, "materialized_cases": run.materialized_cases,

@@ -67,3 +67,35 @@ Task 005's full run passed 169 PostgreSQL tests and 149 SQLite tests (20 skipped
 Repair increments `EvaluationRun.evidence_revision`; approval also fingerprints the
 metric content/provenance so a stable run ID cannot hide replacement. The reason,
 lock cost, alternative and repair dry run are in [chapter 9](../09-policy-certification-decisions/README.md).
+
+## Preparing and reading evidence in Evaluate (006.2)
+
+The authoring flow is dataset -> draft version -> append cases -> publish, then
+evaluator definition -> immutable evaluator version -> immutable suite version.
+A new version corrects published content; there is no browser-only case editing.
+EvaluationAssets.tsx pages definitions, versions and cases separately. The evaluator
+form is generated from evaluator_metadata.metadata; validate rejects plugin imports,
+unknown fields and malformed types before publishing. A plugin extension must add a
+trusted adapter and explicit metadata; old stored versions are not rewritten.
+
+EvaluationLaunch binds one exact frozen target, dataset, suite, optional baseline
+and optional context revision. Server compatibility errors are authoritative.
+EvaluationSummary separates reported sample counts/units from operational failures and
+policy eligibility. A PARTIAL run with metric=1 and n=1 out of 25 is not automatically
+good evidence. POLICY_ASSESSMENT_REQUIRED is a deliberate boundary: observation
+publication is not approval. Restricted certification removes counts, asset references,
+metrics and publication flags at run_summary before serialization, including list views.
+Artifact URLs never expose storage keys; authenticated reads check current authority.
+
+Failure drill: revoke permission during active observation. RunDetail replaces the
+whole view with the current read error and stops polling; old cached case data must
+disappear. The frontend test "removes cached evidence on permission revocation while
+polling" and backend test test_workspace_run_scope_hidden_summary_and_current_revocation
+exercise these boundaries. The real browser test "restricted certification removes
+hidden data from real network responses and DOM" checks both transport and display.
+
+Exercise: should filtering hidden fields with CSS suffice? No: the response must omit
+them. Benefit: one safe projection serves all consumers. Cost: projection/schema tests
+must evolve with each added field. A different design becomes preferable if measured
+page navigation repeatedly exceeds five pages, motivating bounded server search.
+See ADR 006.1 and the 006.2 implementation record for actual verification and limits.

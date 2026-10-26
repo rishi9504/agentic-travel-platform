@@ -116,6 +116,8 @@ def create_evaluator(db, actor, name, description):
 
 def create_evaluator_version(db, actor, evaluator_id, metric_key, family, configuration, requires_reference, visibility, severity, adapter_key):
     evaluator = domain.get(db, EvaluatorDefinition, evaluator_id)
+    from .evaluator_metadata import validate
+    validate(adapter_key,family,configuration)
     if family not in FAMILIES or visibility not in VISIBILITIES or severity not in SEVERITIES or adapter_key not in EVALUATOR_ADAPTERS:
         raise DomainError("Invalid or untrusted evaluator configuration", 422)
     if family == "RUN_AGGREGATE": raise DomainError("Run-level evaluators are not supported yet", 422)

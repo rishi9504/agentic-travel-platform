@@ -16,7 +16,11 @@
       "classification",
       "submitted_by",
       "created_at",
-      "metrics"
+      "metrics",
+      "context_revision_id",
+      "cancellation_requested",
+      "evidence_eligibility",
+      "quality_observations_published"
     ],
     "AssessmentSummary": [
       "id",
@@ -157,6 +161,7 @@
       "get"
     ],
     "/evaluation-runs": [
+      "get",
       "post"
     ],
     "/versions/{id}/evaluation-runs": [
@@ -322,6 +327,12 @@
       "get"
     ],
     "/workspace-permissions/me": [
+      "get"
+    ],
+    "/evaluator-plugins": [
+      "get"
+    ],
+    "/evaluation-runs/{id}/artifacts": [
       "get"
     ]
   }

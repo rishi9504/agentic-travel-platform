@@ -11,3 +11,6 @@ dist/
 
 .test-tmp-*/
 .workspace-task-edit.py
+
+apps/studio_web/test-results/
+apps/studio_web/playwright-report/
