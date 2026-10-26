@@ -251,3 +251,5 @@ are not newly persisted in browser storage. Chapter 5/6/12 and ADR 006.1 explain
 actual source, alternatives, transaction boundaries, failures, exercises and evolution
 signals. The through-005.1 handbook remains unchanged. Next is 006.3; later parity,
 transfer, travel and live integrations retain their authored/deferred status.
+
+Final c351d3d CI [40326326766](https://github.com/rishi9504/agentic-travel-platform/actions/runs/40326326766) passed every job, including 44 frontend tests and all six browser journeys; 314 PostgreSQL tests and 280 SQLite tests / 34 skips passed. This supersedes the frontend-only local follow-up verification with complete final-source CI.

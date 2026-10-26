@@ -99,3 +99,5 @@ them. Benefit: one safe projection serves all consumers. Cost: projection/schema
 must evolve with each added field. A different design becomes preferable if measured
 page navigation repeatedly exceeds five pages, motivating bounded server search.
 See ADR 006.1 and the 006.2 implementation record for actual verification and limits.
+
+Source and test links: [ADR 006.1](../../adrs/0061-server-owned-workspace-observation.md#repository-links). Final verification: [006.2 implementation record](../../design/006.2-evaluation-workspace.md#final-source-ci).

@@ -111,3 +111,5 @@ Streaming is deferred until measured poll load or observation latency justifies 
 and event sequencing. Asset receipts become preferable when more than 1% of writes
 require manual ambiguity recovery. These are evolution signals, not measured thresholds
 already reached. Implemented scope remains local/simulated, with no remote-stop claim.
+
+Source and test links: [ADR 006.1](../../adrs/0061-server-owned-workspace-observation.md#repository-links). Final verification: [006.2 implementation record](../../design/006.2-evaluation-workspace.md#final-source-ci).

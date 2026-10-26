@@ -79,3 +79,18 @@ assessment decides eligibility. Closing the tab does not request cancellation.
 
 All adapters remain LOCAL_SIMULATED. No remote cancellation, IAM enforcement,
 deployment, write transport or permanent authorization guarantee is claimed.
+
+## Repository links
+
+- [apps/studio_web/src/components/IdentityQueries.tsx](../../apps/studio_web/src/components/IdentityQueries.tsx)
+- [apps/studio_web/src/components/useIntent.ts](../../apps/studio_web/src/components/useIntent.ts)
+- [apps/studio_web/src/components/AssetActions.tsx](../../apps/studio_web/src/components/AssetActions.tsx)
+- [apps/studio_web/src/pages/Runtime.tsx](../../apps/studio_web/src/pages/Runtime.tsx)
+- [apps/studio_web/src/pages/EvaluationRuns.tsx](../../apps/studio_web/src/pages/EvaluationRuns.tsx)
+- [services/studio_api/runtime_views.py](../../services/studio_api/runtime_views.py)
+- [services/studio_api/evaluation_api.py](../../services/studio_api/evaluation_api.py)
+- [services/studio_api/evaluator_metadata.py](../../services/studio_api/evaluator_metadata.py)
+- [services/studio_api/tests/test_runtime_workspace.py](../../services/studio_api/tests/test_runtime_workspace.py)
+- [services/studio_api/tests/test_evaluation_workspace.py](../../services/studio_api/tests/test_evaluation_workspace.py)
+- [apps/studio_web/src/test/evaluation-workspace.test.tsx](../../apps/studio_web/src/test/evaluation-workspace.test.tsx)
+- [apps/studio_web/e2e/workspaces.spec.ts](../../apps/studio_web/e2e/workspaces.spec.ts)
