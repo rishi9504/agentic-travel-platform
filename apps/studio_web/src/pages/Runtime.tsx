@@ -89,6 +89,7 @@ export function Runtime() {
                       key={requestId}
                       parent={requestId}
                       initialEnvironment={detail.data.environment}
+                      missingEntities={detail.data.missing_entities}
                       onDone={(id) => {
                         void cache.invalidateQueries({ queryKey: ["runtime"] });
                         navigate("/run/" + id);
@@ -198,16 +199,25 @@ export function RuntimeComposer({
   parent,
   onDone,
   initialEnvironment = "PROD",
+  missingEntities = [],
 }: {
   parent?: string;
   onDone: (id: string) => void;
   initialEnvironment?: RuntimeInput["environment"];
+  missingEntities?: string[];
 }) {
   const api = useApi(),
     [validation, setValidation] = useState(""),
     [query, setQuery] = useState(""),
     [environment, setEnvironment] = useState(initialEnvironment),
-    [entities, setEntities] = useState("{\n}");
+    [entities, setEntities] = useState("{}"),
+    [advanced, setAdvanced] = useState(false),
+    [rows, setRows] = useState(() =>
+      (missingEntities.length ? missingEntities : ["route"]).map((name) => ({
+        name,
+        value: "",
+      })),
+    );
   const intent = useIntent<
     RuntimeInput,
     { httpStatus: number; result: RuntimeOutput }
@@ -215,23 +225,52 @@ export function RuntimeComposer({
     (body, key) => api.submitRuntime(body, key, parent),
     ({ result }) => onDone(result.id),
   );
+  function parseEntities() {
+    const value: unknown = JSON.parse(entities);
+    if (
+      !value ||
+      Array.isArray(value) ||
+      typeof value !== "object" ||
+      Object.values(value).some((v) => typeof v !== "string")
+    )
+      throw Error("Entities must be an object of text values.");
+    if (Object.keys(value).length > 20)
+      throw Error("At most 20 entities are supported.");
+    return value as Record<string, string>;
+  }
+  function guidedEntities() {
+    const entries: [string, string][] = rows
+      .filter((row) => row.value.trim())
+      .map((row) => [row.name.trim(), row.value]);
+    if (entries.some(([name]) => !name))
+      throw Error("Each supplied entity value needs a name.");
+    if (new Set(entries.map(([name]) => name)).size !== entries.length)
+      throw Error("Entity names must be unique.");
+    return Object.fromEntries(entries);
+  }
+  function toggleAdvanced() {
+    try {
+      if (advanced)
+        setRows(
+          Object.entries(parseEntities()).map(([name, value]) => ({
+            name,
+            value,
+          })),
+        );
+      else setEntities(JSON.stringify(guidedEntities(), null, 2));
+      setAdvanced(!advanced);
+      setValidation("");
+      intent.clear();
+    } catch (e) {
+      setValidation(e instanceof Error ? e.message : "Invalid entities");
+    }
+  }
   function submit(e: FormEvent) {
     e.preventDefault();
     try {
-      const parsed: unknown = JSON.parse(entities);
-      if (
-        !parsed ||
-        Array.isArray(parsed) ||
-        typeof parsed !== "object" ||
-        Object.values(parsed).some((v) => typeof v !== "string")
-      )
-        throw Error("Entities must be an object of text values.");
+      const parsed = advanced ? parseEntities() : guidedEntities();
       setValidation("");
-      intent.submit({
-        query,
-        environment,
-        entities: parsed as Record<string, string>,
-      });
+      intent.submit({ query, environment, entities: parsed });
     } catch (e) {
       setValidation(e instanceof Error ? e.message : "Invalid entities");
     }
@@ -279,16 +318,74 @@ export function RuntimeComposer({
               ))}
             </select>
           </label>
-          <label>
-            Entities (JSON text values)
-            <textarea
-              value={entities}
-              onChange={(e) => {
-                setEntities(e.target.value);
-                intent.clear();
-              }}
-            />
-          </label>
+          <h3>Entities</h3>
+          <p>Supply the requested values. Empty optional values are omitted.</p>
+          {advanced ? (
+            <label>
+              Entities (JSON text values)
+              <textarea
+                value={entities}
+                onChange={(e) => {
+                  setEntities(e.target.value);
+                  intent.clear();
+                }}
+              />
+            </label>
+          ) : (
+            <>
+              {rows.map((row, index) => (
+                <div className="entity-fields" key={index}>
+                  <label>
+                    Entity name {index + 1}
+                    <input
+                      autoFocus={index >= (missingEntities.length || 1)}
+                      maxLength={100}
+                      value={row.name}
+                      onChange={(e) => {
+                        setRows(
+                          rows.map((x, i) =>
+                            i === index ? { ...x, name: e.target.value } : x,
+                          ),
+                        );
+                        intent.clear();
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Entity {row.name || "value " + (index + 1)}
+                    <input
+                      maxLength={1000}
+                      value={row.value}
+                      onChange={(e) => {
+                        setRows(
+                          rows.map((x, i) =>
+                            i === index ? { ...x, value: e.target.value } : x,
+                          ),
+                        );
+                        intent.clear();
+                      }}
+                    />
+                  </label>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="ghost"
+                disabled={rows.length >= 20}
+                onClick={() => {
+                  setRows([...rows, { name: "", value: "" }]);
+                  intent.clear();
+                }}
+              >
+                Add entity
+              </button>
+            </>
+          )}
+          <button type="button" className="ghost" onClick={toggleAdvanced}>
+            {advanced
+              ? "Use guided entity fields"
+              : "Use advanced entities JSON"}
+          </button>
           <FieldError>{validation}</FieldError>
           <button disabled={!query.trim()}>Submit request</button>
         </fieldset>

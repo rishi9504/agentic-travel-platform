@@ -1,6 +1,6 @@
 # Studio UI overhaul: backend progress made usable
 
-Status: planned implementation; source-level gap review completed 2026-10-25.
+Status: 006.1 and 006.2 implemented/verified, 2026-10-26; 006.3-006.5 remain planned. Original source-level gap review: 2026-10-25.
 Baseline: commit `3d86bdba4f5c47462401587271f07b91f5ddb4f1` (Task 006 closure).
 This is the single reading page for the overhaul. The current frontend was inspected in
 source, not launched or visually tested during this planning pass. Relevant project-chat
@@ -164,7 +164,7 @@ creates a draft; it never imports production authority or activates traffic.
 | [006.4](../../codex/006.4-interface-parity-closure.md) | Authoring, operations, access and parity | Complete one browser journey across all implemented backend stages |
 | [006.5](../../codex/006.5-portable-agent-transfer.md) | Export → preview → confirm with portable identity | Import from an isolated installation as an exact, reviewed local draft |
 
-006.1 is next. Later prompts are authored but depend on earlier closure. This sequence
+006.1 and 006.2 are complete; 006.3 is next. Later prompts depend on earlier closure. This sequence
 supersedes the earlier conversational suggestion that 006.3 would be live integration;
 no such prompt exists at the reviewed checkpoint. Travel 007 follows interface and
 transfer closure. Real integrations still require their own design and scope.
@@ -187,3 +187,14 @@ optimistic concurrency, immutable artifacts, local/portable identity and prepare
 transactions. Each companion includes a failure drill; implementation must add real
 symbols/tests and results under the [learning contract](../learning-documentation-contract.md).
 The through-005.1 handbook stays a historical checkpoint; this page describes newer work.
+
+## Delivered workspaces - 2026-10-26
+
+The baseline gap table above is historical evidence. Run now has owner history,
+complete clarification, recorded stage events, safe evidence and exact-intent recovery.
+Evaluate now authors/publishes paginated assets, launches frozen targets and observes
+scoped worker evidence/artifacts. The [coverage ledger](../frontend-api-coverage.md)
+records actual client/screen/test links and equivalent immutable projections.
+[006.1](006.1-runtime-workspace.md) and [006.2](006.2-evaluation-workspace.md) contain
+precise final checks and limits. Shared rationale: [ADR 006.1](../adrs/0061-server-owned-workspace-observation.md).
+No 006.3/006.4/006.5 implementation is claimed.

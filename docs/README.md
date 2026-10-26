@@ -40,6 +40,6 @@ then run the focused existing test. Record what the actual implementation change
 
 The backend through 006 remains implemented locally; browser coverage is incomplete.
 The [overhaul plan](design/006-ui-overhaul-plan.md) and paired 006.1–006.5 prompts/designs
-are authored. Start 006.1 before travel 007. Portable export/preview/confirm is a new
+include completed 006.1/006.2 workspaces. Continue with 006.3 before travel 007. Portable export/preview/confirm is a new
 full-stack feature in 006.5, including separate portable identity and local database IDs.
 This planning update does not implement those features or claim new application test results.

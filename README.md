@@ -331,8 +331,8 @@ The current task sequence is:
 005.1  Environment bindings + compatibility      DONE (control-plane)
 005.2  Environment release + rollout/rollback    DONE (local)
 006    Super Agent runtime                       DONE (local simulated)
-006.1  Runtime workspace + shared UI foundation   READY
-006.2  Evaluation workspace                      authored, after 006.1
+006.1  Runtime workspace + shared UI foundation   DONE (local/simulated)
+006.2  Evaluation workspace                      DONE (local/simulated)
 006.3  Governance workspace                      authored, after 006.2
 006.4  Interface parity closure                  authored, after 006.3
 006.5  Portable agent transfer                   authored, after 006.4
@@ -342,7 +342,7 @@ The current task sequence is:
 Task 005 is complete for offline policy-driven promotion and hidden certification.
 Task 004 workers still cannot certify, promote, deploy or publish an AgentVersion.
 Task 005.1 is complete for environment bindings and platform compatibility. Task 005.2
-is complete for local environment release, rollout and rollback. Task 006 is complete for the local runtime; Task 006.1 is next. See `codex/README.md` for the canonical task index and
+is complete for local environment release, rollout and rollback. Task 006 is complete for the local runtime; Tasks 006.1 and 006.2 are complete; 006.3 is next. See `codex/README.md` for the canonical task index and
 `docs/architecture/07-roadmap.md` for scope.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
 
@@ -420,7 +420,7 @@ See the design for cooperative deadline, revocation and interrupted-work limits.
 Task 006 verification: full final CI passed 307 PostgreSQL tests, 273 SQLite tests with
 34 PostgreSQL-only skips, all 24 frontend tests, production build, migrations/drift and
 Compose checks. See [exact runs and boundaries](docs/design/006-super-agent-runtime.md#final-validation).
-Task 006.1 is next; live integrations and real side effects are not part of this local slice.
+Tasks 006.1 and 006.2 are complete; 006.3 is next; live integrations and real side effects are not part of this local slice.
 
 
 ## Frontend overhaul plan — 2026-10-25
@@ -431,3 +431,13 @@ runtime workspace, evaluation asset authoring and several guided/operational wor
 [Tasks 006.1–006.5](codex/README.md) close these gaps and add validated agent transfer.
 The [API inventory](docs/frontend-api-coverage.md) tracks screen coverage and required tests.
 Prompts/designs are authored; application implementation has not started in this update.
+
+Workspace verification (2026-10-26): owner-scoped Run and paginated Evaluate authoring/
+evidence are implemented. Full CI passed 314 PostgreSQL tests, 280 SQLite tests / 34 skips,
+42 frontend tests/build and 6 real-browser journeys. The final guided runtime forms pass
+44 local frontend tests/build and the same six browser journeys. See the
+[006.1 record](docs/design/006.1-runtime-workspace.md#final-validation-and-closure---2026-10-26),
+[006.2 record](docs/design/006.2-evaluation-workspace.md#final-validation-and-closure---2026-10-26)
+and [CI](https://github.com/rishi9504/agentic-travel-platform/actions/runs/40324197960).
+Run browser acceptance with `npm run test:browser` in apps/studio_web after
+`npx playwright install chromium`; it uses a disposable database and local adapters.

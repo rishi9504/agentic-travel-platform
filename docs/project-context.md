@@ -231,3 +231,23 @@ projections now pass focused backend/component checks. Playwright against a fres
 disposable database provides the real-browser acceptance path because the bundled
 browser plugin still fails initialization. It uses real local workers and fixture
 adapters; no normal development database or live transport is involved.
+
+## Task 006.1 / 006.2 closure - 2026-10-26
+
+Completed and pushed the shared permission-aware shell, Run, and Evaluate within the
+existing LOCAL_SIMULATED boundary. Checkpoints: 59260e6 (runtime), e3072d7 (evaluation).
+The latter passed full CI: 314 PostgreSQL tests, 280 SQLite tests / 34 skips, 42 frontend
+tests/build and six real API browser journeys. Guided entity entry and structured
+validation follow-up passed 44 local frontend tests/build and all six browser journeys.
+The complete local SQLite run separately passed 280 / 34 skips. Detailed validation is
+in the 006.1/006.2 designs; no old Task 006 count establishes this closure.
+
+Runtime receipt ownership and current consume/preview authority govern history and
+detail even for administrators. Evaluation lists use SQL scope filtering and restricted
+response shaping; artifact metadata/content retains authorization and integrity checks.
+Exact run intent/key stays in memory only; receipt-less asset writes require explicit
+list reconciliation. Raw prompts, private reasoning, storage keys and live permissions
+are not newly persisted in browser storage. Chapter 5/6/12 and ADR 006.1 explain the
+actual source, alternatives, transaction boundaries, failures, exercises and evolution
+signals. The through-005.1 handbook remains unchanged. Next is 006.3; later parity,
+transfer, travel and live integrations retain their authored/deferred status.

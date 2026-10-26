@@ -36,9 +36,7 @@ test("runtime request, clarification, repeated stages, refresh and narrow keyboa
     page.getByText("NEEDS_CLARIFICATION", { exact: true }),
   ).toBeVisible();
   await page.getByLabel("Query", { exact: true }).fill("Find a quiet stop");
-  await page
-    .getByLabel("Entities (JSON text values)")
-    .fill('{"route":"route-one"}');
+  await page.getByLabel("Entity route", { exact: true }).fill("route-one");
   await page
     .getByRole("button", { name: "Submit request", exact: true })
     .click();
@@ -65,9 +63,7 @@ test("runtime request, clarification, repeated stages, refresh and narrow keyboa
   ).toBe(true);
   await page.getByRole("button", { name: "New query" }).click();
   await page.getByLabel("Query", { exact: true }).fill("Find a quiet stop");
-  await page
-    .getByLabel("Entities (JSON text values)")
-    .fill('{"route":"route-one"}');
+  await page.getByLabel("Entity route", { exact: true }).fill("route-one");
   await page
     .getByRole("button", { name: "Submit request", exact: true })
     .focus();
@@ -295,29 +291,83 @@ test("restricted certification removes hidden data from real network responses a
   expect(summary).not.toHaveProperty("dataset_version_id");
 });
 
-test("late submit and read responses cannot cross an identity switch",async({page,request})=>{
- await login(page);
- let enterSubmit!:()=>void,releaseSubmit!:()=>void;const submitted=new Promise<void>(r=>enterSubmit=r),continueSubmit=new Promise<void>(r=>releaseSubmit=r);
- let oldId="";
- await page.route(api+"/runtime/requests",async route=>{
-  if(route.request().method()!=="POST"||route.request().headers().authorization!=="Bearer admin")return route.continue();
-  const response=await route.fetch();oldId=(await response.json()).id;enterSubmit();await continueSubmit;await route.fulfill({response});
- });
- await page.getByRole("link",{name:"Run",exact:true}).click();await page.getByLabel("Query",{exact:true}).fill("Hello");await page.getByRole("button",{name:"Submit request",exact:true}).click();await submitted;
- await page.getByRole("button",{name:"Switch",exact:true}).click();await page.getByRole("button",{name:/Browser consumer/}).click();releaseSubmit();
- await expect(page.getByRole("heading",{name:"Run a request"})).toBeVisible();expect(page.url()).not.toContain(oldId);expect(await page.locator("body").innerText()).not.toContain(oldId);await expect(page.getByLabel("Query",{exact:true})).toHaveValue("");
- await page.unroute(api+"/runtime/requests");
- await page.getByRole("button",{name:"Switch",exact:true}).click();await page.getByRole("button",{name:/Browser admin/}).click();
- let enterRead!:()=>void,releaseRead!:()=>void;const reading=new Promise<void>(r=>enterRead=r),continueRead=new Promise<void>(r=>releaseRead=r);
- await page.route(api+"/runtime/requests/"+oldId,async route=>{
-  if(route.request().headers().authorization!=="Bearer admin")return route.continue();
-  const response=await route.fetch();enterRead();await continueRead;await route.fulfill({response});
- });
- await page.goto("/run/"+oldId);await reading;await page.getByRole("button",{name:"Switch",exact:true}).click();await page.getByRole("button",{name:/Browser consumer/}).click();releaseRead();
- await expect(page.getByRole("alert")).toContainText("Resource not found");await expect(page.getByRole("heading",{name:"Runtime result"})).toHaveCount(0);
+test("late submit and read responses cannot cross an identity switch", async ({
+  page,
+  request,
+}) => {
+  await login(page);
+  let enterSubmit!: () => void, releaseSubmit!: () => void;
+  const submitted = new Promise<void>((r) => (enterSubmit = r)),
+    continueSubmit = new Promise<void>((r) => (releaseSubmit = r));
+  let oldId = "";
+  await page.route(api + "/runtime/requests", async (route) => {
+    if (
+      route.request().method() !== "POST" ||
+      route.request().headers().authorization !== "Bearer admin"
+    )
+      return route.continue();
+    const response = await route.fetch();
+    oldId = (await response.json()).id;
+    enterSubmit();
+    await continueSubmit;
+    await route.fulfill({ response });
+  });
+  await page.getByRole("link", { name: "Run", exact: true }).click();
+  await page.getByLabel("Query", { exact: true }).fill("Hello");
+  await page
+    .getByRole("button", { name: "Submit request", exact: true })
+    .click();
+  await submitted;
+  await page.getByRole("button", { name: "Switch", exact: true }).click();
+  await page.getByRole("button", { name: /Browser consumer/ }).click();
+  releaseSubmit();
+  await expect(
+    page.getByRole("heading", { name: "Run a request" }),
+  ).toBeVisible();
+  expect(page.url()).not.toContain(oldId);
+  expect(await page.locator("body").innerText()).not.toContain(oldId);
+  await expect(page.getByLabel("Query", { exact: true })).toHaveValue("");
+  await page.unroute(api + "/runtime/requests");
+  await page.getByRole("button", { name: "Switch", exact: true }).click();
+  await page.getByRole("button", { name: /Browser admin/ }).click();
+  let enterRead!: () => void, releaseRead!: () => void;
+  const reading = new Promise<void>((r) => (enterRead = r)),
+    continueRead = new Promise<void>((r) => (releaseRead = r));
+  await page.route(api + "/runtime/requests/" + oldId, async (route) => {
+    if (route.request().headers().authorization !== "Bearer admin")
+      return route.continue();
+    const response = await route.fetch();
+    enterRead();
+    await continueRead;
+    await route.fulfill({ response });
+  });
+  await page.goto("/run/" + oldId);
+  await reading;
+  await page.getByRole("button", { name: "Switch", exact: true }).click();
+  await page.getByRole("button", { name: /Browser consumer/ }).click();
+  releaseRead();
+  await expect(page.getByRole("alert")).toContainText("Resource not found");
+  await expect(
+    page.getByRole("heading", { name: "Runtime result" }),
+  ).toHaveCount(0);
 });
-test("fresh owner can create the first agent without unauthorized list reads",async({page})=>{
- const reads:string[]=[];page.on("request",r=>{if(r.method()==="GET"&&new URL(r.url()).pathname==="/agents")reads.push(r.url())});
- await login(page,"Browser fresh owner");await expect(page.getByRole("button",{name:"New agent",exact:true})).toBeVisible();expect(reads).toEqual([]);
- await page.getByRole("button",{name:"New agent",exact:true}).click();await page.getByLabel("Name",{exact:true}).fill("First owned agent");await page.getByRole("button",{name:"Create",exact:true}).click();await expect(page.getByRole("link",{name:/First owned agent/})).toBeVisible();
+test("fresh owner can create the first agent without unauthorized list reads", async ({
+  page,
+}) => {
+  const reads: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "GET" && new URL(r.url()).pathname === "/agents")
+      reads.push(r.url());
+  });
+  await login(page, "Browser fresh owner");
+  await expect(
+    page.getByRole("button", { name: "New agent", exact: true }),
+  ).toBeVisible();
+  expect(reads).toEqual([]);
+  await page.getByRole("button", { name: "New agent", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("First owned agent");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: /First owned agent/ }),
+  ).toBeVisible();
 });

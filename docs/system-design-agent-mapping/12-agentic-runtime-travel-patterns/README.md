@@ -226,4 +226,21 @@ Tests `runtime.test.tsx` ("retains exact key and body", "discards late submit
 completion") and `test_runtime_workspace.py::test_owner_history_detail_pagination_and_current_permissions`
 exercise these boundaries. Exercise: should logout cancel the server? Answer: no;
 only observation stops. No cancellation endpoint or remote-stop guarantee is added.
-Implemented local projections and UI; browser acceptance is still outstanding.
+Implemented local projections and UI; browser acceptance was outstanding at the first checkpoint and is completed below.
+
+## Workspace acceptance closure (2026-10-26)
+
+The real-browser fallback now passes six journeys against disposable local services,
+including repeated stage events, complete clarification, exact lost-response recovery,
+mobile keyboard interaction and late submit/read identity isolation. RuntimeComposer
+provides ordinary entity fields from reported missing names; optional advanced JSON
+round-trips all supported values. Raw original input must still be re-entered after a
+reload. The test "guided clarification fields round-trip optional advanced entities
+without dropping values" protects that distinction.
+
+Full e3072d7 CI passed 314 PostgreSQL tests and 280 SQLite tests / 34 skips, 42 frontend
+tests/build and six browser journeys. Final guided/validation follow-up passed 44 local
+frontend tests/build and the same six journeys. The design records distinguish those
+observations from historical counts and from remote guarantees. See
+[ADR 006.1](../../adrs/0061-server-owned-workspace-observation.md) for server-owned
+observation, manual asset reconciliation, failure drills and measurable alternatives.

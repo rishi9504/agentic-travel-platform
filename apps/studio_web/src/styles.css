@@ -32,3 +32,4 @@ dd {overflow-wrap:anywhere}
  .environment{margin-top:.3rem;font-size:.76rem;padding:.4rem}
  .work-area{min-width:0}.runtime-layout{grid-template-columns:1fr}
 }
+.entity-fields{display:grid;grid-template-columns:1fr 2fr;gap:.75rem}@media(max-width:560px){.entity-fields{grid-template-columns:1fr}}
