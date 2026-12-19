@@ -31,6 +31,14 @@ Architecture notes in `docs/architecture/` describe cross-task system boundaries
 | 006.4 | [Prompt](../../codex/006.4-interface-parity-closure.md) | [Design](006.4-interface-parity-closure.md) | Authored; after prerequisites — not implemented |
 | 006.5 | [Prompt](../../codex/006.5-portable-agent-transfer.md) | [Design](006.5-portable-agent-transfer.md) | Authored; after prerequisites — not implemented |
 
+| 007.0 | [Prompt](../../codex/007.0-travel-foundation-live-provider.md) | [Design](007.0-travel-foundation-live-provider.md) | Authored; not implemented |
+| 007.1 | [Prompt](../../codex/007.1-maps-route-discovery.md) | [Design](007.1-maps-route-discovery.md) | Authored; not implemented |
+| 007.2 | [Prompt](../../codex/007.2-trip-state-detour-ranking.md) | [Design](007.2-trip-state-detour-ranking.md) | Authored; not implemented |
+| 007.3 | [Prompt](../../codex/007.3-mobile-travel-companion.md) | [Design](007.3-mobile-travel-companion.md) | Authored; not implemented |
+| 007.4 | [Prompt](../../codex/007.4-private-deployment-acceptance.md) | [Design](007.4-private-deployment-acceptance.md) | Authored; not implemented |
+
+[December MVP execution and permission preflight](../../codex/007-december-travel-mvp.md)
+
 [Single-page UI overhaul and gap review](006-ui-overhaul-plan.md) · [Endpoint coverage ledger](../frontend-api-coverage.md)
 
 ## Required sections for future design notes

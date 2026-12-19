@@ -15,12 +15,16 @@
 005.1 Environment Bindings + Compatibility         DONE (control-plane)
 005.2 Environment Release + Rollout + Rollback      DONE (local)
 006  Super Agent Runtime                          DONE (local simulated)
-006.1 Runtime workspace + UI foundation           READY
-006.2 Evaluation workspace                        AUTHORED (after 006.1)
-006.3 Governance workspace                        AUTHORED (after 006.2)
-006.4 Interface parity closure                    AUTHORED (after 006.3)
-006.5 Portable agent transfer                     AUTHORED (after 006.4)
-007  Travel Vertical + Maps MCP                   PLANNED (after UI/transfer closure)
+006.1 Runtime workspace + UI foundation           DONE (local/simulated)
+006.2 Evaluation workspace                        DONE (local/simulated)
+006.3 Governance workspace                        AUTHORED (deferred)
+006.4 Interface parity closure                    AUTHORED (deferred)
+006.5 Portable agent transfer                     AUTHORED (deferred)
+007.0 Foundation + live provider boundary          AUTHORED — next
+007.1 Maps MCP + routes/places                     AUTHORED
+007.2 Trip state + detour ranking                  AUTHORED
+007.3 Mobile companion + governed runtime          AUTHORED
+007.4 Private deploy + field acceptance            AUTHORED
 ```
 
 ## Why Task 003.5 exists
@@ -145,8 +149,16 @@ authoring/operations parity, then portable export–preview–confirm. Each has 
 prompt/design in the [task index](../../codex/README.md).
 006.5 includes backend identity mapping and validated import transactions; it is not
 merely wiring existing endpoints. Historical completion records above remain unchanged.
-006.1 and 006.2 are complete for local/simulated workspaces, including full CI and real-browser acceptance. Governance 006.3 is next. Live integrations remain separate from this local UI scope.
+006.1 and 006.2 are complete for local/simulated workspaces, including full CI and real-browser acceptance. Governance 006.3–006.5 are deferred during the December product fast path. Live integrations remain separate from the previously completed local UI scope.
 
 ## Task 007 — Travel Vertical
 
-Build the first real product vertical using the platform: travel discovery, Maps MCP integration, route-aware POI discovery and journey simulation/load testing.
+The December 2026 owner-approved priority is a private, read-only travel MVP, not another Studio demo. Run the [master prompt](../../codex/007-december-travel-mvp.md); it defines permission preflight, ordered checkpoints, independent review diffs, final main-targeted review PR and no auto-merge/deploy. The fast path supersedes the previous ordering only; 006.3–006.5 are not cancelled.
+
+- [007.0 — Foundation hardening and live provider boundary](../../codex/007.0-travel-foundation-live-provider.md) ([design](../design/007.0-travel-foundation-live-provider.md))
+- [007.1 — Real routes, Maps MCP and places discovery](../../codex/007.1-maps-route-discovery.md) ([design](../design/007.1-maps-route-discovery.md))
+- [007.2 — Durable trip state and route-aware recommendations](../../codex/007.2-trip-state-detour-ranking.md) ([design](../design/007.2-trip-state-detour-ranking.md))
+- [007.3 — Mobile travel experience and Super Agent integration](../../codex/007.3-mobile-travel-companion.md) ([design](../design/007.3-mobile-travel-companion.md))
+- [007.4 — Private deployment readiness and field acceptance](../../codex/007.4-private-deployment-acceptance.md) ([design](../design/007.4-private-deployment-acceptance.md))
+
+Field readiness requires real provider, private HTTPS/login, actual phone + network/restart acceptance and safety/cost limits. Missing API keys, budget or deployment authority block corresponding live checks, not local contract development. The app is not turn-by-turn navigation or continuous background GPS tracking. After MVP, resume 006.3–006.5 and measured hardening (scoped governance locks/eligibility invalidation, normalized release components, broader canary controls, scalable routing and real remote enforcement). The work is authored, not implemented.

@@ -253,3 +253,9 @@ signals. The through-005.1 handbook remains unchanged. Next is 006.3; later pari
 transfer, travel and live integrations retain their authored/deferred status.
 
 Final c351d3d CI [40326326766](https://github.com/rishi9504/agentic-travel-platform/actions/runs/40326326766) passed every job, including 44 frontend tests and all six browser journeys; 314 PostgreSQL tests and 280 SQLite tests / 34 skips passed. This supersedes the frontend-only local follow-up verification with complete final-source CI.
+
+## December product fast path — 2026-12-20
+
+The owner authorized creating ordered Codex prompts for a usable private travel companion and a review-later PR workflow. Planning baseline: main 41fb92e. The [master prompt](../codex/007-december-travel-mvp.md) batches permission preflight before work and instructs Codex to complete unblocked local implementation without waiting for intermediate PR reviews, keep separate stacked review PRs plus a main-target aggregate PR, and never auto-merge or deploy without explicit authority. Missing live keys/budget/target are separately tracked; no broad access or substitute simulated live evidence. The decision temporarily defers 006.3–006.5; their contracts remain unchanged.
+
+007.0 addresses verified source-level concerns and audits additional DB integrity/digest findings without breaking historical evidence; 007.1 routes/places and read-only Maps MCP; 007.2 trip state and detour ranking; 007.3 mobile companion and governed runtime; 007.4 private deployment readiness and field acceptance. Global lock redesign, release joins, richer canary allocation and broader semantic routing should follow measured need and future Studio/transfer work. Provider and infrastructure choice remains contingent on actual configured access and evidence. No personal itinerary, location or credentials belong in the public repository. This is a documentation-only checkpoint, not implementation, new test results or deployed behavior.

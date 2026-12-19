@@ -333,16 +333,20 @@ The current task sequence is:
 006    Super Agent runtime                       DONE (local simulated)
 006.1  Runtime workspace + shared UI foundation   DONE (local/simulated)
 006.2  Evaluation workspace                      DONE (local/simulated)
-006.3  Governance workspace                      authored, after 006.2
-006.4  Interface parity closure                  authored, after 006.3
-006.5  Portable agent transfer                   authored, after 006.4
-007    First travel vertical / Maps MCP          planned after UI/transfer
+006.3  Governance workspace                      authored, deferred
+006.4  Interface parity closure                  authored, deferred
+006.5  Portable agent transfer                   authored, deferred
+007.0  Foundation + real provider boundary       authored — next
+007.1  Routes/places + Maps MCP                   authored
+007.2  Durable trip + detour discovery            authored
+007.3  Mobile travel companion + runtime          authored
+007.4  Private deployment + acceptance            authored
 ```
 
 Task 005 is complete for offline policy-driven promotion and hidden certification.
 Task 004 workers still cannot certify, promote, deploy or publish an AgentVersion.
 Task 005.1 is complete for environment bindings and platform compatibility. Task 005.2
-is complete for local environment release, rollout and rollback. Task 006 is complete for the local runtime; Tasks 006.1 and 006.2 are complete; 006.3 is next. See `codex/README.md` for the canonical task index and
+is complete for local environment release, rollout and rollback. Task 006 is complete for the local runtime; Tasks 006.1 and 006.2 are complete; the December 007 fast path is next. See `codex/README.md` for the canonical task index and
 `docs/architecture/07-roadmap.md` for scope.
 The old `codex/003-super-agent-skeleton.md` file is retained only as a deprecation pointer; do not run it.
 
@@ -420,7 +424,7 @@ See the design for cooperative deadline, revocation and interrupted-work limits.
 Task 006 verification: full final CI passed 307 PostgreSQL tests, 273 SQLite tests with
 34 PostgreSQL-only skips, all 24 frontend tests, production build, migrations/drift and
 Compose checks. See [exact runs and boundaries](docs/design/006-super-agent-runtime.md#final-validation).
-Tasks 006.1 and 006.2 are complete; 006.3 is next; live integrations and real side effects are not part of this local slice.
+Tasks 006.1 and 006.2 are complete; 007 is now the next priority; live integrations and real side effects were not part of this local slice.
 
 
 ## Frontend overhaul plan — 2026-10-25
@@ -441,3 +445,7 @@ evidence are implemented. Full CI passed 314 PostgreSQL tests, 280 SQLite tests 
 and [CI](https://github.com/rishi9504/agentic-travel-platform/actions/runs/40324197960).
 Run browser acceptance with `npm run test:browser` in apps/studio_web after
 `npx playwright install chromium`; it uses a disposable database and local adapters.
+
+## December private travel MVP — 2026-12-20
+
+Start with the [master Codex execution prompt](codex/007-december-travel-mvp.md). It specifies a consolidated permission preflight, five task prompts with companion designs, continued local work when credentials/deployment are blocked, and stacked PRs plus a final batch-review PR (no automated merge or deployment). This supersedes the preceding *ordering* of remaining Studio work, not the guarantees or eventual scope. 006.3–006.5 are deferred and remain authored. All 007 milestones are proposed until verified; the travel product is not yet ready for live use.

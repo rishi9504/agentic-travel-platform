@@ -1,6 +1,6 @@
 # Travel Experience — Product Plane
 
-**Status:** Proposed Task 007 product architecture; these services and live integrations are not implemented at this baseline.
+**Status:** Proposed Task 007 product architecture; these services and live integrations are not implemented at this baseline. See the [December MVP execution plan](../../codex/007-december-travel-mvp.md) and task-specific companion designs.
 
 The product continues helping after trip planning is complete.
 
@@ -28,3 +28,7 @@ Initial expert agents:
 - Discovery Agent
 - Route Agent
 - Knowledge Agent
+
+## First private MVP (proposed)
+
+Build route/geocode/place tools via one approved provider, durable owner-scoped trip and deterministic route progress, bounded road-detour ranking, a separate mobile web/PWA product surface, and authenticated private deployment. Use existing release-aware Super Agent for model/tool orchestration. GPS is opt-in foreground only; no language model call per GPS fix, no raw location history by default, no live claims offline. Open navigation in a dedicated navigation app; no booking/payment or turn-by-turn driving replacement. Provider data requires provenance, freshness, attribution and explicit missing-data states. Actual live readiness requires credentials/budget, private TLS and phone/restart/fallback acceptance; local simulation is not sufficient.
